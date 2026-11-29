@@ -52,7 +52,7 @@
   }
 
   /* ---------- Panel ---------- */
-  const VISTAS = { resumen: 'Resumen', usuarios: 'Usuarios', storage: 'Storage', administradores: 'Administradores nuevos', admins_old: 'Admins Old', auxiliares: 'Auxiliares', configuracion: 'Configuración' };
+  const VISTAS = { resumen: 'Resumen', usuarios: 'Usuarios', storage: 'Storage', administradores: 'Administradores nuevos', admins_old: 'Admins Old', auxiliares: 'Auxiliares', configuracion: 'Configuración', carga_masiva: 'Carga masiva' };
 
   function vistaResumen(box) {
     const u = state.session.user;
@@ -82,7 +82,8 @@
     administradores: (box, ctx) => window.AdminAdministradores.render(box, ctx),
     admins_old: (box, ctx) => window.AdminAdminsOld.render(box, ctx),
     auxiliares: (box, ctx) => window.AdminAuxiliares.render(box, ctx),
-    configuracion: (box, ctx) => window.AdminConfiguracion.render(box, ctx)
+    configuracion: (box, ctx) => window.AdminConfiguracion.render(box, ctx),
+    carga_masiva: (box, ctx) => window.AdminCargaMasiva.render(box, ctx)
   };
 
   function ir() {
@@ -163,3 +164,4 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenu(); });
   iniciar().catch((e) => pantallaConfig([A.describirError(e)]));
 })();
+

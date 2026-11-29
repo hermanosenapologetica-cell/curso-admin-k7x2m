@@ -30,9 +30,7 @@
       e.preventDefault();
       status.className = 'muted'; status.textContent = 'Guardando…';
       try {
-        await window.GestionUsuarios.crearUsuario(client, {
-          email: email.value, nombre: nombre.value, rol: 'admin_old', puede_editar_contenido: false
-        });
+        await window.GestionUsuarios.crearUsuario(client, { email: email.value, nombre: nombre.value, rol: 'admin_old' });
         status.textContent = 'Admin Old creado.';
         form.reset();
         await cargar();
@@ -55,10 +53,23 @@
           el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
             const nuevo = prompt('Nuevo nombre para ' + r.email, r.nombre || '');
             if (nuevo && nuevo.trim()) {
-              try { await window.GestionUsuarios.actualizarNombre(client, r.id, nuevo.trim()); await cargar(); }
+              try { await window.GestionUsuarios.actualizarUsuario(client, r.id, { nombre: nuevo.trim() }); await cargar(); }
               catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
             }
-          } }, 'Editar'),
+          } }, 'Nombre'),
+          ' ',
+          el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
+            const nuevo = prompt('Nuevo correo para ' + r.email + '\n\nADVERTENCIA: Debe coincidir con la cuenta de Google que usará esta persona. Si cambias el correo, perderá acceso con su cuenta anterior.', r.email);
+            if (nuevo && nuevo.trim() && nuevo.trim() !== r.email) {
+              try { await window.GestionUsuarios.actualizarUsuario(client, r.id, { email: nuevo.trim() }); await cargar(); }
+              catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
+            }
+          } }, 'Correo'),
+          ' ',
+          el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
+            try { await window.GestionUsuarios.copiarAlPortapapeles(r.email); status.textContent = 'Correo copiado: ' + r.email; }
+            catch (err) { status.className = 'notice is-bad'; status.textContent = 'No se pudo copiar: ' + err.message; }
+          } }, 'Copiar'),
           ' ',
           el('button', { class: 'btn btn-ghost btn-sm', style: 'color:#b3261e;', onclick: async () => {
             if (confirm('¿Eliminar definitivamente a ' + r.email + '?')) {
