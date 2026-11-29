@@ -36,7 +36,7 @@
   function pantallaLogin() {
     const msg = el('p', { class: 'muted', role: 'status' });
     puerta(el('h1', null, 'Panel de administración'),
-      el('p', null, 'Inicia sesión con la misma cuenta de Google que usas en el curso. Si ya iniciaste sesión en el curso desde este mismo sitio, el panel usará esa sesión.'),
+      el('p', null, 'Inicia sesión con la misma cuenta de Google que usas en el curso.'),
       el('button', { type: 'button', class: 'btn', onclick: async () => {
         msg.textContent = 'Redirigiendo a Google…';
         const { error } = await A.signIn();
@@ -48,7 +48,6 @@
     puerta(el('h1', null, 'Acceso no disponible'),
       el('p', null, motivo),
       correo ? el('p', { class: 'muted' }, 'Sesión: ' + correo) : null,
-      el('p', { class: 'muted' }, 'Esta verificación es informativa; el acceso real lo deciden las políticas de seguridad en Supabase.'),
       el('button', { type: 'button', class: 'btn btn-ghost', onclick: () => A.signOut() }, 'Cerrar sesión'));
   }
 
@@ -59,26 +58,21 @@
     const u = state.session.user;
     const f = state.own.fila;
     let host = '—';
-    try { host = new URL(C.SUPABASE_URL.trim()).host; } catch (_) { /* ignorar */ }
+    try { host = new URL(C.SUPABASE_URL.trim()).host; } catch (_) { }
     box.replaceChildren(
       el('h2', null, 'Resumen'),
-      el('p', { class: 'lead' }, 'Estado de tu sesión, tu autorización y el alcance de esta primera fase.'),
+      el('p', { class: 'lead' }, 'Estado de tu sesión, tu autorización y el alcance de esta fase.'),
       el('div', { class: 'cards' },
         el('section', { class: 'card' }, el('h3', null, 'Sesión'), dl([
-          ['Correo', u.email || '—'],
-          ['Proveedor', (u.app_metadata && u.app_metadata.provider) || '—'],
-          ['La sesión vence', state.session.expires_at ? fecha(state.session.expires_at * 1000) : '—']])),
+          ['Correo', u.email || '—'], ['Proveedor', (u.app_metadata && u.app_metadata.provider) || '—'], ['La sesión vence', state.session.expires_at ? fecha(state.session.expires_at * 1000) : '—']])),
         el('section', { class: 'card' }, el('h3', null, 'Tu autorización'), dl([
-          ['Nombre', f.nombre || '—'], ['Rol', f.rol || '—'], ['Activo', f.activo === true ? 'Sí' : 'No'],
-          ['Alta', f.creado_en ? fecha(f.creado_en) : '—']])),
+          ['Nombre', f.nombre || '—'], ['Rol', f.rol || '—'], ['Activo', f.activo === true ? 'Sí' : 'No'], ['Alta', f.creado_en ? fecha(f.creado_en) : '—']])),
         el('section', { class: 'card' }, el('h3', null, 'Conexión'), dl([['Proyecto', host], ['Bucket', C.STORAGE_BUCKET], ['Modo', 'Solo lectura']])),
-        el('section', { class: 'card' }, el('h3', null, 'Migración'),
-          el('p', null, C.MIGRACION_INSTALADA ? 'Marcada como instalada en config.js.' : 'Todavía no está instalada. El panel usa solo las 6 columnas originales de usuarios_autorizados.'),
-          el('p', { class: 'muted' }, 'Según la verificación del 28 de noviembre de 2026, existe una política antigua de lectura abierta a cualquier cuenta autenticada; se corrige con la migración, no desde este panel.')),
+        el('section', { class: 'card' }, el('h3', null, 'Migración'), el('p', null, C.MIGRACION_INSTALADA ? 'Marcada como instalada en config.js.' : 'Todavía no está instalada.')),
         el('section', { class: 'card' }, el('h3', null, 'Alcance de la Fase 2'), el('ul', null,
           el('li', null, 'Consulta y edición de usuarios autorizados.'),
           el('li', null, 'Solo el superadministrador puede crear o modificar permisos.'),
-          el('li', null, 'Los Auxiliares solo se habilitan con el interruptor global.'))));
+          el('li', null, 'Los Auxiliares solo se habilitan con el interruptor global.')))));
   }
 
   const RENDER = {
@@ -123,7 +117,6 @@
       el('p', { class: 'grp' }, 'Disponible ahora'),
       el('ul', null, Object.entries(VISTAS).map(([k, t]) => el('li', null, el('a', { class: 'item', href: '#' + k }, t)))));
     
-    // Solo mostrar Configuración si es superadmin
     if (f.rol !== 'superadmin') {
       const configLink = side.querySelector('a[href="#configuracion"]');
       if (configLink) configLink.parentElement.remove();
@@ -133,7 +126,7 @@
       el('div', { class: 'main' },
         el('header', { class: 'top' }, menuBtn,
           el('div', { class: 'who' }, el('strong', null, f.nombre || f.email), el('span', null, f.email + ' · ' + f.rol)),
-          el('button', { type: 'button', class: 'btn btn-ghost btn-sm', title: 'Cierra la sesión en este navegador, también en el curso si comparte sitio.', onclick: () => A.signOut() }, 'Cerrar sesión')),
+          el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => A.signOut() }, 'Cerrar sesión')),
         el('div', { class: 'ribbon', role: 'note' },
           el('strong', null, C.MIGRACION_INSTALADA ? 'Migración instalada. ' : 'Migración no instalada. '),
           C.MIGRACION_INSTALADA ? 'Fase 2 activa.' : 'Modo de solo lectura: este panel no guarda, crea ni elimina nada.'),
