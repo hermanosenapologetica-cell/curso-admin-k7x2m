@@ -30,13 +30,102 @@
       e.preventDefault();
       status.className = 'muted'; status.textContent = 'Guardando…';
       try {
-        await window.GestionUsuarios.crearUsuario(client, {
-          email: email.value, nombre: nombre.value, rol: 'administrador'
-        });
+        await window.GestionUsuarios.crearUsuario(client, { email: email.value, nombre: nombre.value, rol: 'administrador' });
         status.textContent = 'Administrador creado.';
         form.reset();
         await cargar();
       } catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
+    });
+
+    // --- Bloque de carga masiva ---
+    const masivaBox = el('div', { class: 'card', style: 'display:none; margin-bottom:1rem;' });
+    const textarea = el('textarea', { rows: 6, placeholder: 'correo1@ejemplo.com\ncorreo2@ejemplo.com', style: 'width:100%; font:inherit; padding:.5rem;' });
+    const btnPrev = el('button', { type: 'button', class: 'btn btn-ghost' }, 'Vista previa');
+    const btnConfirm = el('button', { type: 'button', class: 'btn', style: 'display:none;' }, 'Confirmar y guardar');
+    const masivaStatus = el('p', { class: 'muted', role: 'status' });
+    const masivaLista = el('div', { style: 'margin-top:.5rem;' });
+    let validosPendientes = [];
+
+    masivaBox.append(
+      el('h3', null, 'Carga masiva'),
+      textarea,
+      el('div', { class: 'toolbar' }, btnPrev, btnConfirm),
+      masivaStatus,
+      masivaLista
+    );
+
+    const btnMostrarMasiva = el('button', { type: 'button', class: 'btn btn-ghost', style: 'margin-bottom:1rem;' }, 'Carga masiva');
+    btnMostrarMasiva.addEventListener('click', () => { masivaBox.style.display = masivaBox.style.display === 'none' ? 'block' : 'none'; });
+
+    textarea.addEventListener('input', () => {
+      validosPendientes = [];
+      btnConfirm.style.display = 'none';
+      btnConfirm.disabled = true;
+      masivaLista.replaceChildren();
+      masivaStatus.className = 'muted';
+      masivaStatus.textContent = 'Texto modificado. Vuelve a validar.';
+    });
+
+    btnPrev.addEventListener('click', async () => {
+      btnPrev.disabled = true;
+      btnConfirm.disabled = true;
+      btnConfirm.style.display = 'none';
+      masivaLista.replaceChildren();
+      masivaStatus.className = 'muted';
+      masivaStatus.textContent = 'Validando…';
+      try {
+        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'administrador');
+        validosPendientes = res.validos;
+        const parts = [el('p', null, 'Válidos: ' + res.validos.length)];
+        if (res.invalidos.length) parts.push(el('p', { style: 'color:#b3261e;' }, 'Inválidos: ' + res.invalidos.join(', ')));
+        if (res.duplicados.length) parts.push(el('p', { style: 'color:#b3261e;' }, 'Duplicados: ' + res.duplicados.join(', ')));
+        if (res.validos.length > 0) {
+          const ul = el('ul'); res.validos.forEach(v => ul.appendChild(el('li', null, v.email)));
+          parts.push(el('p', null, 'Se agregarán:'), ul);
+          btnConfirm.disabled = false;
+          btnConfirm.style.display = 'inline-block';
+        }
+        masivaLista.append(...parts);
+        masivaStatus.textContent = 'Revisa y confirma.';
+      } catch (err) {
+        validosPendientes = [];
+        masivaStatus.className = 'notice is-bad';
+        masivaStatus.textContent = describirError(err);
+        btnConfirm.disabled = true;
+        btnConfirm.style.display = 'none';
+      } finally {
+        btnPrev.disabled = false;
+      }
+    });
+
+    btnConfirm.addEventListener('click', async () => {
+      if (validosPendientes.length === 0) { masivaStatus.textContent = 'No hay correos válidos para guardar.'; return; }
+      btnPrev.disabled = true;
+      btnConfirm.disabled = true;
+      masivaStatus.className = 'muted';
+      masivaStatus.textContent = 'Guardando…';
+      try {
+        const res = await window.GestionUsuarios.confirmarCargaMasiva(client, validosPendientes);
+        if (res.error) {
+          masivaStatus.className = 'notice is-bad';
+          masivaStatus.textContent = 'Error: ' + res.error;
+          btnPrev.disabled = false;
+          btnConfirm.disabled = false;
+          return;
+        }
+        masivaStatus.textContent = 'Agregados: ' + res.agregados + '.';
+        validosPendientes = [];
+        btnConfirm.style.display = 'none';
+        masivaLista.replaceChildren();
+        textarea.value = '';
+        await cargar();
+      } catch (err) {
+        masivaStatus.className = 'notice is-bad';
+        masivaStatus.textContent = describirError(err);
+      } finally {
+        btnPrev.disabled = false;
+        btnConfirm.disabled = false;
+      }
     });
 
     async function cargar() {
@@ -84,7 +173,7 @@
       status.textContent = (data || []).length + ' administrador(es) nuevos.';
     }
 
-    box.append(form, status, el('div', { class: 'tablewrap' }, tabla));
+    box.append(form, btnMostrarMasiva, masivaBox, status, el('div', { class: 'tablewrap' }, tabla));
     await cargar();
   }
   window.AdminAdministradores = { render };
