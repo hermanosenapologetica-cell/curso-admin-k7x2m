@@ -25,6 +25,12 @@
     return data;
   }
 
+  async function actualizarNombre(client, id, nuevoNombre) {
+    await verificarSuperadmin(client);
+    const { error } = await client.from('usuarios_autorizados').update({ nombre: nuevoNombre }).eq('id', id);
+    if (error) throw error;
+  }
+
   async function toggleActivo(client, id, nuevoEstado) {
     await verificarSuperadmin(client);
     const { error } = await client.from('usuarios_autorizados').update({ activo: nuevoEstado }).eq('id', id);
@@ -55,5 +61,5 @@
     if (error) throw error;
   }
 
-  window.GestionUsuarios = { crearUsuario, toggleActivo, toggleEditarContenido, toggleAuxiliaresGlobal, leerAuxiliaresGlobal, eliminarUsuario };
+  window.GestionUsuarios = { crearUsuario, actualizarNombre, toggleActivo, toggleEditarContenido, toggleAuxiliaresGlobal, leerAuxiliaresGlobal, eliminarUsuario };
 })();

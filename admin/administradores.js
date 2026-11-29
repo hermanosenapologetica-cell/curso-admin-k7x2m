@@ -56,12 +56,22 @@
           catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
         } }, r.activo ? 'Activo' : 'Inactivo')),
         el('td', { 'data-label': 'Alta' }, fecha(r.creado_en)),
-        el('td', { 'data-label': 'Acciones' }, el('button', { class: 'btn btn-ghost btn-sm', style: 'color:#b3261e;', onclick: async () => {
-          if (confirm('¿Eliminar definitivamente a ' + r.email + '?')) {
-            try { await window.GestionUsuarios.eliminarUsuario(client, r.id); await cargar(); }
-            catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
-          }
-        } }, 'Borrar'))
+        el('td', { 'data-label': 'Acciones' }, 
+          el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
+            const nuevo = prompt('Nuevo nombre para ' + r.email, r.nombre || '');
+            if (nuevo && nuevo.trim()) {
+              try { await window.GestionUsuarios.actualizarNombre(client, r.id, nuevo.trim()); await cargar(); }
+              catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
+            }
+          } }, 'Editar'),
+          ' ',
+          el('button', { class: 'btn btn-ghost btn-sm', style: 'color:#b3261e;', onclick: async () => {
+            if (confirm('¿Eliminar definitivamente a ' + r.email + '?')) {
+              try { await window.GestionUsuarios.eliminarUsuario(client, r.id); await cargar(); }
+              catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
+            }
+          } }, 'Borrar')
+        )
       )));
       status.textContent = (data || []).length + ' administrador(es) nuevos.';
     }
