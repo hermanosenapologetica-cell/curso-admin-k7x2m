@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -206,11 +206,11 @@ function renderizarCurso(){
  var pts='';
  for(var n=1;n<=TOTAL;n++){
   var t=T[n-1]||'',m=M[n];
-  pts+='<section class="card" id="p'+n+'"><div class="hd"><span class="num">Punto '+n+'</span><a href="#indice">â˜° Ãndice</a></div>'+(t?'<h2>'+esc(t)+'</h2>':'')+(NOGIF[n]?'':'<video class="tg" autoplay muted loop playsinline preload="metadata" src="'+urlFirmada('VID-20261123-WA0005.mp4')+'"></video>')+(m?media(m):'<p class="nt">Contenido por agregar.</p>')+(TXT[n]?'<div class="txt">'+esc(TXT[n])+'</div>':'')+(X[n]||'')+'</section>';
+  pts+='<section class="card" id="p'+n+'"><div class="hd"><span class="num">Punto '+n+'</span><a href="#indice">☰ Índice</a></div>'+(t?'<h2>'+esc(t)+'</h2>':'')+(NOGIF[n]?'':'<video class="tg" autoplay muted loop playsinline preload="metadata" src="'+urlFirmada('VID-20261123-WA0005.mp4')+'"></video>')+(m?media(m):'<p class="nt">Contenido por agregar.</p>')+(TXT[n]?'<div class="txt">'+esc(TXT[n])+'</div>':'')+(X[n]||'')+'</section>';
  }
  document.getElementById('pts').innerHTML=pts;
  document.getElementById('ini').innerHTML=media(INICIO);
- document.getElementById('fin').innerHTML='<div class="txt">'+esc(FIN)+'</div><h2 style="margin-top:18px">FelicitaciÃ³n del subdirector</h2>'+media(["a:PTT-20261126-WA0055"]);
+ document.getElementById('fin').innerHTML='<div class="txt">'+esc(FIN)+'</div><h2 style="margin-top:18px">Felicitación del subdirector</h2>'+media(["a:PTT-20261126-WA0055"]);
  var tg=document.querySelectorAll('video.tg');
  if('IntersectionObserver' in window){
   var io=new IntersectionObserver(function(es){
