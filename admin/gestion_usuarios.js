@@ -49,6 +49,11 @@
     return data.valor;
   }
 
-  window.GestionUsuarios = { crearUsuario, toggleActivo, toggleEditarContenido, toggleAuxiliaresGlobal, leerAuxiliaresGlobal };
-})();
+  async function eliminarUsuario(client, id) {
+    await verificarSuperadmin(client);
+    const { error } = await client.from('usuarios_autorizados').delete().eq('id', id);
+    if (error) throw error;
+  }
 
+  window.GestionUsuarios = { crearUsuario, toggleActivo, toggleEditarContenido, toggleAuxiliaresGlobal, leerAuxiliaresGlobal, eliminarUsuario };
+})();

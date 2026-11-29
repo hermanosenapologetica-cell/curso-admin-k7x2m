@@ -15,10 +15,9 @@
     const status = el('p', { class: 'muted', role: 'status' });
     const tbody = el('tbody');
     const tabla = el('table', { class: 'tabla' },
-      el('thead', null, el('tr', null, ...['Nombre', 'Correo', 'Editar contenido', 'Estado', 'Alta'].map(h => el('th', { scope: 'col' }, h)))),
+      el('thead', null, el('tr', null, ...['Nombre', 'Correo', 'Editar contenido', 'Estado', 'Alta', 'Acciones'].map(h => el('th', { scope: 'col' }, h)))),
       tbody);
 
-    // Formulario de alta
     const nombre = el('input', { type: 'text', placeholder: 'Nombre', required: true });
     const email = el('input', { type: 'email', placeholder: 'Correo (Google)', required: true });
     const checkEditar = el('input', { type: 'checkbox' });
@@ -56,7 +55,13 @@
           try { await window.GestionUsuarios.toggleActivo(client, r.id, !r.activo); await cargar(); }
           catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
         } }, r.activo ? 'Activo' : 'Inactivo')),
-        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en))
+        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en)),
+        el('td', { 'data-label': 'Acciones' }, el('button', { class: 'btn btn-ghost btn-sm', style: 'color:#b3261e;', onclick: async () => {
+          if (confirm('¿Eliminar definitivamente a ' + r.email + '?')) {
+            try { await window.GestionUsuarios.eliminarUsuario(client, r.id); await cargar(); }
+            catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
+          }
+        } }, 'Borrar'))
       )));
       status.textContent = (data || []).length + ' administrador(es) nuevos.';
     }
