@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Panel de administración · Curso de Apologética Católica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Source+Serif+4:wght@500;600&display=swap">
+  <link rel="stylesheet" href="admin/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <div id="app"><p class="boot">Cargando panel…</p></div>
+  <noscript><p class="boot">Este panel necesita JavaScript.</p></noscript>
+
+  <!-- Usa la misma versión de supabase-js que tu index.html si es distinta. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+  <script src="admin/config.js"></script>
+  <script src="admin/auth.js"></script>
+  <script src="admin/usuarios.js"></script>
+  <script src="admin/storage.js"></script>
+  <script src="admin/app.js"></script>
+</body>
+</html>

@@ -146,7 +146,23 @@ var FIN="COMUNICADO - FIN DE MINI TUTORIALES\n\nDamos hoy por concluido el enví
 
 /* ===== DIBUJAR ===== */
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function escAttr(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
 var URLS={};
+var NOMBRES_ASSETS=[];
+var TTL_URL_SEG=300;
+var INTERVALO_RENOVACION_MS=210000;
+var LIMITE_SIN_REVALIDAR_MS=300000;
+var REINTENTO_RED_MS=15000;
+var ultimaRevalidacionOk=0;
+var versionFirma=0;
+var cursoRenderizado=false;
+var listenersMediosInstalados=false;
+var listenersCicloInstalados=false;
+var promesaRenovacion=null;
+var timerRenovacion=null;
+var timerReintento=null;
+var timerLimiteExpiracion=null;
+var scrollAlBloquear=0;
 
 function urlFirmada(nombre){
  if(!URLS[nombre]) throw new Error("Falta un archivo autorizado: "+nombre);
@@ -155,10 +171,10 @@ function urlFirmada(nombre){
 
 function media(list){
  return list.map(function(m){
-  var k=m[0],v=m.slice(2),a='';
+  var k=m[0],v=m.slice(2);
   if(k==='i'||k==='s'){
    var u=urlFirmada(v);
-   return '<img'+(k==='s'?' class="st"':'')+(v.indexOf('indice-')===0?' id="indice"':'')+' loading="lazy" alt="" src="'+u+'">';
+   return '<img'+(k==='s'?' class="st"':'')+(v.indexOf('indice-')===0?' id="indice"':'')+' loading="lazy" alt="" data-asset="'+escAttr(v)+'" data-version-firma="'+versionFirma+'" src="'+u+'">';
   }
   if(k==='a'){
    var exts=['m4a','mp3','opus'],sources='';
@@ -166,47 +182,218 @@ function media(list){
     var nombre=v+'.'+ext;
     if(URLS[nombre]){
      var tipo=ext==='mp3'?'audio/mpeg':(ext==='opus'?'audio/ogg; codecs=opus':'audio/mp4');
-     sources+='<source src="'+URLS[nombre]+'" type="'+tipo+'">';
+     sources+='<source data-asset="'+escAttr(nombre)+'" src="'+URLS[nombre]+'" type="'+tipo+'">';
     }
    });
    if(!sources) throw new Error("Falta el audio: "+v);
-   return '<div class="au"><span>🎧</span><audio controls preload="none">'+sources+'</audio></div>';
+   return '<div class="au"><span>🎧</span><audio controls preload="none" data-media-tipo="audio" data-version-firma="'+versionFirma+'">'+sources+'</audio></div>';
   }
   if(k==='v'){
    var archivo=v==='alma-misionera'?'alma-misionera_comprimido.mp4':v+'.mp4';
-   return '<video controls playsinline preload="metadata" src="'+urlFirmada(archivo)+'"></video>';
+   return '<video controls playsinline preload="metadata" data-media-tipo="video" data-asset="'+escAttr(archivo)+'" data-version-firma="'+versionFirma+'" src="'+urlFirmada(archivo)+'"></video>';
   }
   if(k==='d'){
    var p=v.split('|'),doc=urlFirmada(p[0]);
-   if(p[2]==='dl') return '<div class="doc"><span>'+esc(p[1])+'</span><div><a class="b s" download href="'+doc+'">Descargar</a></div></div>';
-   var descarga=urlFirmada(p[2]||p[0]);
-   return '<div class="doc"><span>'+esc(p[1]||p[0])+'</span><div><a class="b" target="_blank" rel="noopener" href="'+doc+'">Abrir</a><a class="b s" download href="'+descarga+'">Descargar</a></div></div>';
+   if(p[2]==='dl') return '<div class="doc"><span>'+esc(p[1])+'</span><div><a class="b s" download data-asset="'+escAttr(p[0])+'" href="'+doc+'">Descargar</a></div></div>';
+   var archDesc=p[2]||p[0],descarga=urlFirmada(archDesc);
+   return '<div class="doc"><span>'+esc(p[1]||p[0])+'</span><div><a class="b" target="_blank" rel="noopener" data-asset="'+escAttr(p[0])+'" href="'+doc+'">Abrir</a><a class="b s" download data-asset="'+escAttr(archDesc)+'" href="'+descarga+'">Descargar</a></div></div>';
   }
   if(k==='n') return '<p class="nt">'+esc(v)+'</p>';
   return '';
  }).join('');
 }
 
-async function cargarMediosSeguros(){
- var resultado=await supabaseClient.storage.from('assets').list('',{limit:1000,offset:0});
- if(resultado.error) throw resultado.error;
- var nombres=(resultado.data||[]).filter(function(x){return x.name;}).map(function(x){return x.name;});
- if(!nombres.length) throw new Error('No se encontraron archivos en el almacenamiento privado.');
- var firmados=await supabaseClient.storage.from('assets').createSignedUrls(nombres,3600);
+function esArchivoRealStorage(x){
+ if(!x||!x.name) return false;
+ if(x.id===null||x.id===undefined) return false;
+ if(!x.metadata) return false;
+ if(x.name==='.emptyFolderPlaceholder') return false;
+ if(x.name.indexOf('_papelera/')===0) return false;
+ return true;
+}
+
+function esErrorDePermiso(err){
+ if(!err) return false;
+ if(err.esRevocacion===true) return true;
+ var st=Number(err.status||err.statusCode||0);
+ if(st===401||st===403) return true;
+ if(err.code==='42501'||err.code==='PGRST301') return true;
+ var msg=String(err.message||err.error_description||'').toLowerCase();
+ return msg.indexOf('unauthorized')!==-1||msg.indexOf('forbidden')!==-1||msg.indexOf('row-level security')!==-1||msg.indexOf('jwt')!==-1;
+}
+
+async function listarArchivosAssets(){
+ var nombres=[],offset=0,pagina=1000;
+ while(true){
+  var resultado=await supabaseClient.storage.from('assets').list('',{limit:pagina,offset:offset});
+  if(resultado.error) throw resultado.error;
+  var lote=resultado.data||[];
+  for(var i=0;i<lote.length;i++){
+   if(esArchivoRealStorage(lote[i])) nombres.push(lote[i].name);
+  }
+  if(lote.length<pagina) break;
+  offset+=pagina;
+ }
+ return nombres;
+}
+
+async function firmarUrlsAssets(){
+ var nombres=await listarArchivosAssets();
+ if(!nombres.length){
+  var eVacio=new Error('No se encontraron archivos en el almacenamiento privado.');
+  eVacio.esRevocacion=true;
+  throw eVacio;
+ }
+ var firmados=await supabaseClient.storage.from('assets').createSignedUrls(nombres,TTL_URL_SEG);
  if(firmados.error) throw firmados.error;
- URLS={};
+ var nuevoMapa={};
  (firmados.data||[]).forEach(function(x){
-  if(x.path&&x.signedUrl) URLS[x.path]=x.signedUrl;
+  if(x.path&&x.signedUrl) nuevoMapa[x.path]=x.signedUrl;
  });
- if(Object.keys(URLS).length!==nombres.length) throw new Error('No se pudieron proteger todos los archivos.');
- renderizarCurso();
+ if(Object.keys(nuevoMapa).length!==nombres.length){
+  throw new Error('No se pudieron proteger todos los archivos.');
+ }
+ URLS=nuevoMapa;
+ NOMBRES_ASSETS=nombres;
+ versionFirma++;
+}
+
+async function cargarMediosSeguros(){
+ await firmarUrlsAssets();
+ if(!cursoRenderizado){
+  renderizarCurso();
+  cursoRenderizado=true;
+ }
+}
+
+function aplicarUrlEnElemento(el,forzarCarga){
+ if(!el) return false;
+ var tipo=el.tagName;
+ if(tipo==='AUDIO'){
+  var srcs=el.querySelectorAll('source[data-asset]'),cambio=false;
+  for(var i=0;i<srcs.length;i++){
+   var ast=srcs[i].getAttribute('data-asset');
+   if(ast&&URLS[ast]&&(forzarCarga||srcs[i].getAttribute('src')!==URLS[ast])){
+    srcs[i].src=URLS[ast];
+    cambio=true;
+   }
+  }
+  if(cambio||forzarCarga){
+   el.dataset.versionFirma=String(versionFirma);
+   delete el.dataset.pendienteRenovar;
+   el.load();
+   return true;
+  }
+  return false;
+ }
+ if(tipo==='VIDEO'){
+  var astV=el.getAttribute('data-asset');
+  if(astV&&URLS[astV]&&(forzarCarga||el.getAttribute('src')!==URLS[astV])){
+   el.src=URLS[astV];
+   el.dataset.versionFirma=String(versionFirma);
+   delete el.dataset.pendienteRenovar;
+   if(forzarCarga) el.load();
+   return true;
+  }
+ }
+ return false;
+}
+
+function actualizarMediosEnDOM(){
+ var enlaces=document.querySelectorAll('a[data-asset]');
+ for(var i=0;i<enlaces.length;i++){
+  var a=enlaces[i],ast=a.getAttribute('data-asset');
+  if(ast&&URLS[ast]) a.href=URLS[ast];
+ }
+ var imgs=document.querySelectorAll('img[data-asset]');
+ for(var j=0;j<imgs.length;j++){
+  var im=imgs[j],astI=im.getAttribute('data-asset');
+  if(!astI||!URLS[astI]) continue;
+  if(!im.complete||im.naturalWidth===0){
+   if(im.getAttribute('src')!==URLS[astI]){
+    im.src=URLS[astI];
+    im.dataset.versionFirma=String(versionFirma);
+   }
+  }
+ }
+ var medios=document.querySelectorAll('audio[data-media-tipo="audio"], video[data-media-tipo="video"]');
+ for(var k=0;k<medios.length;k++){
+  var m=medios[k];
+  if(!m.paused||m.currentTime>0||m.seeking){
+   m.dataset.pendienteRenovar='1';
+   continue;
+  }
+  if(m.tagName==='AUDIO'&&m.readyState>0){
+   m.dataset.pendienteRenovar='1';
+   continue;
+  }
+  aplicarUrlEnElemento(m,false);
+ }
+ var tgs=document.querySelectorAll('video[data-media-tipo="tg"]');
+ for(var g=0;g<tgs.length;g++){
+  if(tgs[g].dataset.versionFirma!==String(versionFirma)){
+   tgs[g].dataset.pendienteRenovar='1';
+  }
+ }
+}
+
+function instalarListenersMedios(){
+ if(listenersMediosInstalados) return;
+ listenersMediosInstalados=true;
+ var cont=document.querySelector('main');
+ if(!cont) return;
+ cont.addEventListener('play',function(e){
+  var t=e.target;
+  if(t&&(t.tagName==='AUDIO'||t.tagName==='VIDEO')) t.dataset.intentoPlay='1';
+ },true);
+ cont.addEventListener('pause',function(e){
+  var t=e.target;
+  if(t&&(t.tagName==='AUDIO'||t.tagName==='VIDEO')&&!t.seeking) delete t.dataset.intentoPlay;
+ },true);
+ cont.addEventListener('ended',function(e){
+  var t=e.target;
+  if(!t||(t.tagName!=='AUDIO'&&t.tagName!=='VIDEO')) return;
+  delete t.dataset.intentoPlay;
+  if(t.dataset.pendienteRenovar==='1'&&t.dataset.mediaTipo!=='tg'){
+   aplicarUrlEnElemento(t,true);
+  }
+ },true);
+ cont.addEventListener('error',function(e){
+  var target=e.target;
+  if(!target) return;
+  var el=(target.tagName==='SOURCE')?target.parentElement:target;
+  if(!el||(el.tagName!=='AUDIO'&&el.tagName!=='VIDEO')) return;
+  if(!cursoRenderizado||document.body.classList.contains('lock')) return;
+  if(el.dataset.reintentoFirma===String(versionFirma)&&(Date.now()-ultimaRevalidacionOk)<30000) return;
+  var pos=el.currentTime||0;
+  var reanudar=(!el.paused||el.dataset.intentoPlay==='1');
+  (async function(){
+   try{
+    if(el.dataset.versionFirma===String(versionFirma)||(Date.now()-ultimaRevalidacionOk)>=INTERVALO_RENOVACION_MS){
+     await renovarAccesoYMedios('error-medio');
+    }
+    if(!cursoRenderizado||document.body.classList.contains('lock')) return;
+    el.dataset.reintentoFirma=String(versionFirma);
+    aplicarUrlEnElemento(el,true);
+    el.addEventListener('loadedmetadata',function(){
+     if(pos>0&&isFinite(pos)){
+      try{el.currentTime=pos;}catch(_){}
+     }
+     if(reanudar){
+      var pr=el.play();
+      if(pr&&pr.catch) pr.catch(function(){});
+     }
+    },{once:true});
+   }catch(_){}
+  })();
+ },true);
 }
 
 function renderizarCurso(){
  var pts='';
  for(var n=1;n<=TOTAL;n++){
   var t=T[n-1]||'',m=M[n];
-  pts+='<section class="card" id="p'+n+'"><div class="hd"><span class="num">Punto '+n+'</span><a href="#indice">☰ Índice</a></div>'+(t?'<h2>'+esc(t)+'</h2>':'')+(NOGIF[n]?'':'<video class="tg" autoplay muted loop playsinline preload="metadata" src="'+urlFirmada('VID-20261123-WA0005.mp4')+'"></video>')+(m?media(m):'<p class="nt">Contenido por agregar.</p>')+(TXT[n]?'<div class="txt">'+esc(TXT[n])+'</div>':'')+(X[n]||'')+'</section>';
+  pts+='<section class="card" id="p'+n+'"><div class="hd"><span class="num">Punto '+n+'</span><a href="#indice">☰ Índice</a></div>'+(t?'<h2>'+esc(t)+'</h2>':'')+(NOGIF[n]?'':'<video class="tg" autoplay muted loop playsinline preload="metadata" data-media-tipo="tg" data-asset="VID-20261123-WA0005.mp4" data-version-firma="'+versionFirma+'" src="'+urlFirmada('VID-20261123-WA0005.mp4')+'"></video>')+(m?media(m):'<p class="nt">Contenido por agregar.</p>')+(TXT[n]?'<div class="txt">'+esc(TXT[n])+'</div>':'')+(X[n]||'')+'</section>';
  }
  document.getElementById('pts').innerHTML=pts;
  document.getElementById('ini').innerHTML=media(INICIO);
@@ -215,14 +402,22 @@ function renderizarCurso(){
  if('IntersectionObserver' in window){
   var io=new IntersectionObserver(function(es){
    es.forEach(function(e){
-    if(e.isIntersecting){var pr=e.target.play();if(pr&&pr.catch)pr.catch(function(){});}
-    else e.target.pause();
+    if(e.isIntersecting){
+     var v=e.target,ast=v.getAttribute('data-asset');
+     if((v.dataset.pendienteRenovar==='1'||v.dataset.versionFirma!==String(versionFirma))&&ast&&URLS[ast]&&v.paused){
+      v.src=URLS[ast];
+      v.dataset.versionFirma=String(versionFirma);
+      delete v.dataset.pendienteRenovar;
+     }
+     var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});
+    }else e.target.pause();
    });
   },{threshold:.4});
   [].forEach.call(tg,function(v){v.muted=true;io.observe(v);});
  }else{
   [].forEach.call(tg,function(v){v.autoplay=true;});
  }
+ instalarListenersMedios();
 }function goTo(id){
  if(id==='top'){window.scrollTo({top:0,behavior:'instant'});return}
  var el=document.getElementById(id);if(!el)return;
@@ -274,7 +469,188 @@ function mostrarBotonGoogle(mensaje, correo) {
 async function iniciarSesionGoogle() {
   try { const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'https://hermanosenapologetica-cell.github.io/curso-admin-k7x2m/' } }); if (error) throw error; } catch (err) { mostrarBotonGoogle("Error al conectar con Google. Intenta de nuevo más tarde."); }
 }
-async function cerrarSesion() { await supabaseClient.auth.signOut(); window.location.reload(); }
+async function cerrarSesion() { limpiarTemporizadoresRenovacion(); await supabaseClient.auth.signOut(); window.location.reload(); }
+function limpiarTemporizadoresRenovacion() {
+  if (timerRenovacion) { clearTimeout(timerRenovacion); timerRenovacion = null; }
+  if (timerReintento) { clearTimeout(timerReintento); timerReintento = null; }
+  if (timerLimiteExpiracion) { clearTimeout(timerLimiteExpiracion); timerLimiteExpiracion = null; }
+}
+function detenerYLimpiarMedios() {
+  var medios = document.querySelectorAll('audio, video');
+  for (var i = 0; i < medios.length; i++) {
+    try { medios[i].pause(); } catch (_) {}
+    medios[i].removeAttribute('src');
+    var srcs = medios[i].querySelectorAll('source');
+    for (var j = 0; j < srcs.length; j++) srcs[j].removeAttribute('src');
+    try { medios[i].load(); } catch (_) {}
+  }
+  var enlaces = document.querySelectorAll('a[data-asset]');
+  for (var k = 0; k < enlaces.length; k++) enlaces[k].removeAttribute('href');
+  var imgs = document.querySelectorAll('img[data-asset]');
+  for (var m = 0; m < imgs.length; m++) imgs[m].removeAttribute('src');
+  URLS = {};
+  NOMBRES_ASSETS = [];
+  cursoRenderizado = false;
+  var pts = document.getElementById('pts'); if (pts) pts.innerHTML = '';
+  var ini = document.getElementById('ini'); if (ini) ini.innerHTML = '';
+  var fin = document.getElementById('fin'); if (fin) fin.innerHTML = '';
+}
+async function bloquearPorRevocacion(mensaje, correo) {
+  limpiarTemporizadoresRenovacion();
+  scrollAlBloquear = 0;
+  detenerYLimpiarMedios();
+  document.body.classList.add('lock');
+  document.getElementById('gate').style.display = 'flex';
+  var btnSalir = document.getElementById('btnCerrarSesion');
+  if (btnSalir) btnSalir.remove();
+  try { await supabaseClient.auth.signOut(); } catch (_) {}
+  mostrarBotonGoogle(mensaje, correo);
+}
+function mostrarReintentoConexion(mensaje) {
+  const gate = document.getElementById('gate');
+  gate.innerHTML = '';
+  const div = document.createElement('div');
+  div.style.cssText = 'background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:24px;max-width:340px;width:100%;box-shadow:var(--sh);text-align:center;';
+  const h1 = document.createElement('h1');
+  h1.style.cssText = 'font-size:1.3rem;margin-bottom:6px;color:var(--ink);';
+  h1.textContent = 'Sesión pendiente de revalidación';
+  const p = document.createElement('p');
+  p.style.cssText = 'color:var(--mu);margin:0 0 14px;font-size:.95rem;';
+  p.textContent = mensaje;
+  const btnReintentar = document.createElement('button');
+  btnReintentar.textContent = 'Reintentar conexión';
+  btnReintentar.style.cssText = 'width:100%;padding:12px;background:var(--ac);color:var(--ai);border:none;border-radius:8px;cursor:pointer;font-size:1rem;font-weight:600;';
+  btnReintentar.onclick = function() { verificarAcceso(); };
+  const btnGoogle = document.createElement('button');
+  btnGoogle.textContent = 'Iniciar sesión con Google';
+  btnGoogle.style.cssText = 'width:100%;margin-top:10px;padding:10px;background:var(--ch);color:var(--ink);border:1px solid var(--ln);border-radius:8px;cursor:pointer;font-size:.95rem;';
+  btnGoogle.onclick = iniciarSesionGoogle;
+  div.appendChild(h1); div.appendChild(p); div.appendChild(btnReintentar); div.appendChild(btnGoogle);
+  gate.appendChild(div);
+}
+function bloquearPorExpiracionRed() {
+  limpiarTemporizadoresRenovacion();
+  scrollAlBloquear = window.scrollY || 0;
+  detenerYLimpiarMedios();
+  document.body.classList.add('lock');
+  document.getElementById('gate').style.display = 'flex';
+  var btnSalir = document.getElementById('btnCerrarSesion');
+  if (btnSalir) btnSalir.remove();
+  mostrarReintentoConexion("Se superó el límite de 300 segundos sin conexión para revalidar tu acceso. Verifica tu internet e intenta de nuevo.");
+}
+function programarRenovacion() {
+  limpiarTemporizadoresRenovacion();
+  if (!cursoRenderizado || document.body.classList.contains('lock')) return;
+  var transcurrido = Date.now() - ultimaRevalidacionOk;
+  var faltaParaRenovar = Math.max(5000, INTERVALO_RENOVACION_MS - transcurrido);
+  var faltaParaLimite = Math.max(1000, LIMITE_SIN_REVALIDAR_MS - transcurrido);
+  timerRenovacion = setTimeout(function() {
+    renovarAccesoYMedios('intervalo');
+  }, faltaParaRenovar);
+  timerLimiteExpiracion = setTimeout(function() {
+    if (!cursoRenderizado || document.body.classList.contains('lock')) return;
+    if ((Date.now() - ultimaRevalidacionOk) >= LIMITE_SIN_REVALIDAR_MS) {
+      renovarAccesoYMedios('limite');
+    }
+  }, faltaParaLimite + 1000);
+}
+async function ejecutarRenovacion() {
+  if (!cursoRenderizado || document.body.classList.contains('lock')) return;
+  const { data: { session }, error: authError } = await supabaseClient.auth.getSession();
+  if (authError) {
+    if (esErrorDePermiso(authError)) {
+      await bloquearPorRevocacion("Tu sesión ya no es válida. Inicia sesión nuevamente.");
+      return;
+    }
+    throw authError;
+  }
+  if (!session) {
+    await bloquearPorRevocacion("Tu sesión ha expirado. Inicia sesión nuevamente.");
+    return;
+  }
+  const correo = session.user.email;
+  const { data: usuario, error: dbError } = await supabaseClient.from('usuarios_autorizados').select('rol, activo').eq('email', correo).maybeSingle();
+  if (dbError) {
+    if (esErrorDePermiso(dbError)) {
+      await bloquearPorRevocacion("No tienes permiso para acceder al curso.", correo);
+      return;
+    }
+    throw dbError;
+  }
+  if (!usuario) {
+    await bloquearPorRevocacion("Tu correo ya no está autorizado. Contacta al administrador.", correo);
+    return;
+  }
+  if (usuario.activo !== true || !usuario.rol) {
+    await bloquearPorRevocacion("Tu cuenta está inactiva o no tiene un rol asignado. Contacta al administrador.", correo);
+    return;
+  }
+  try {
+    await firmarUrlsAssets();
+  } catch (errStorage) {
+    if (esErrorDePermiso(errStorage)) {
+      await bloquearPorRevocacion("Se revocó tu acceso a los materiales del curso.", correo);
+      return;
+    }
+    throw errStorage;
+  }
+  if (!cursoRenderizado || document.body.classList.contains('lock')) return;
+  ultimaRevalidacionOk = Date.now();
+  actualizarMediosEnDOM();
+  programarRenovacion();
+}
+function renovarAccesoYMedios(motivo) {
+  if (!cursoRenderizado || document.body.classList.contains('lock')) return Promise.resolve();
+  if (promesaRenovacion) return promesaRenovacion;
+  promesaRenovacion = (async function() {
+    try {
+      await ejecutarRenovacion(motivo);
+    } catch (err) {
+      if (!cursoRenderizado || document.body.classList.contains('lock')) return;
+      if (esErrorDePermiso(err)) {
+        await bloquearPorRevocacion("Tu acceso fue revocado. Inicia sesión nuevamente.");
+        return;
+      }
+      var restante = LIMITE_SIN_REVALIDAR_MS - (Date.now() - ultimaRevalidacionOk);
+      if (restante <= 0) {
+        bloquearPorExpiracionRed();
+      } else {
+        if (timerReintento) clearTimeout(timerReintento);
+        timerReintento = setTimeout(function() {
+          timerReintento = null;
+          renovarAccesoYMedios('reintento-red');
+        }, Math.min(REINTENTO_RED_MS, restante));
+      }
+    } finally {
+      promesaRenovacion = null;
+    }
+  })();
+  return promesaRenovacion;
+}
+function alRegresarDeSuspension() {
+  if (!cursoRenderizado || document.body.classList.contains('lock')) return;
+  if ((Date.now() - ultimaRevalidacionOk) >= INTERVALO_RENOVACION_MS) {
+    renovarAccesoYMedios('regreso-suspension');
+  }
+}
+function instalarListenersCiclo() {
+  if (listenersCicloInstalados) return;
+  listenersCicloInstalados = true;
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') alRegresarDeSuspension();
+  });
+  window.addEventListener('focus', alRegresarDeSuspension);
+  window.addEventListener('online', function() {
+    if (cursoRenderizado && !document.body.classList.contains('lock')) {
+      renovarAccesoYMedios('online');
+    }
+  });
+  supabaseClient.auth.onAuthStateChange(function(evento) {
+    if (evento === 'SIGNED_OUT' && cursoRenderizado) {
+      bloquearPorRevocacion("Tu sesión se cerró. Inicia sesión para continuar.");
+    }
+  });
+}
 async function verificarAcceso() {
   try {
     const { data: { session }, error: authError } = await supabaseClient.auth.getSession();
@@ -285,11 +661,31 @@ async function verificarAcceso() {
     if (dbError) { mostrarBotonGoogle("Error de conexión con la base de datos. No se pudo verificar tu autorización. Intenta más tarde."); return; }
     if (!usuario) { await supabaseClient.auth.signOut(); mostrarBotonGoogle("Tu correo no está autorizado. Contacta al administrador.", correo); return; }
     if (usuario.activo !== true || !usuario.rol) { await supabaseClient.auth.signOut(); mostrarBotonGoogle("Tu cuenta está inactiva o no tiene un rol asignado. Contacta al administrador.", correo); return; }
-    await cargarMediosSeguros(); document.body.classList.remove('lock'); document.getElementById('gate').style.display = 'none'; crearBotonCerrarSesion(); setTimeout(function(){window.location.reload();},3000000);
-  } catch (err) { mostrarBotonGoogle("Error inesperado de conexión. No se pudo verificar tu acceso. Intenta más tarde."); }
+    await cargarMediosSeguros();
+    ultimaRevalidacionOk = Date.now();
+    document.body.classList.remove('lock');
+    document.getElementById('gate').style.display = 'none';
+    crearBotonCerrarSesion();
+    instalarListenersCiclo();
+    programarRenovacion();
+    if (scrollAlBloquear > 0) {
+      var destinoScroll = scrollAlBloquear;
+      scrollAlBloquear = 0;
+      requestAnimationFrame(function() { window.scrollTo(0, destinoScroll); });
+    }
+  } catch (err) {
+    if (esErrorDePermiso(err)) {
+      await supabaseClient.auth.signOut().catch(function(){});
+      mostrarBotonGoogle("No tienes autorización para acceder a los archivos del curso.");
+    } else {
+      mostrarBotonGoogle("Error inesperado de conexión. No se pudo verificar tu acceso. Intenta más tarde.");
+    }
+  }
 }
 function crearBotonCerrarSesion() {
+  if (document.getElementById('btnCerrarSesion')) return;
   const btn = document.createElement('button');
+  btn.id = 'btnCerrarSesion';
   btn.textContent = 'Cerrar Sesión'; btn.onclick = cerrarSesion;
   btn.style.cssText = 'position:fixed; top:10px; right:10px; z-index:99998; padding:8px 12px; background:#d9534f; color:white; border:none; border-radius:5px; cursor:pointer; font-family:sans-serif; font-size:12px; opacity:0.8;';
   document.body.appendChild(btn);
