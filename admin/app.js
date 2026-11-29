@@ -1,6 +1,4 @@
-/* admin/app.js — Arranque, navegación y pantallas. Fase 1: solo lectura.
- * Todo contenido dinámico se inserta como texto (nodos de texto / textContent).
- */
+﻿/* admin/app.js — Arranque, navegación y pantallas. Fase 2. */
 (function () {
   'use strict';
   const C = window.ADMIN_CONFIG;
@@ -55,8 +53,7 @@
   }
 
   /* ---------- Panel ---------- */
-  const FUTUROS = ['Administradores nuevos', 'Admins Old', 'Auxiliares', 'Directivos', 'Temas', 'Materiales', 'Configuración', 'Historial'];
-  const VISTAS = { resumen: 'Resumen', usuarios: 'Usuarios', storage: 'Storage' };
+  const VISTAS = { resumen: 'Resumen', usuarios: 'Usuarios', storage: 'Storage', administradores: 'Administradores nuevos', admins_old: 'Admins Old', auxiliares: 'Auxiliares', configuracion: 'Configuración' };
 
   function vistaResumen(box) {
     const u = state.session.user;
@@ -78,17 +75,20 @@
         el('section', { class: 'card' }, el('h3', null, 'Migración'),
           el('p', null, C.MIGRACION_INSTALADA ? 'Marcada como instalada en config.js.' : 'Todavía no está instalada. El panel usa solo las 6 columnas originales de usuarios_autorizados.'),
           el('p', { class: 'muted' }, 'Según la verificación del 28 de noviembre de 2026, existe una política antigua de lectura abierta a cualquier cuenta autenticada; se corrige con la migración, no desde este panel.')),
-        el('section', { class: 'card' }, el('h3', null, 'Alcance de la Fase 1'), el('ul', null,
-          el('li', null, 'Consulta de usuarios y de materiales.'),
-          el('li', null, 'No crea, edita ni elimina datos.'),
-          el('li', null, 'No usa funciones ni tablas de la migración.'),
-          el('li', null, 'No modifica el curso ni index.html.')))));
+        el('section', { class: 'card' }, el('h3', null, 'Alcance de la Fase 2'), el('ul', null,
+          el('li', null, 'Consulta y edición de usuarios autorizados.'),
+          el('li', null, 'Solo el superadministrador puede crear o modificar permisos.'),
+          el('li', null, 'Los Auxiliares solo se habilitan con el interruptor global.'))));
   }
 
   const RENDER = {
     resumen: (box) => vistaResumen(box),
     usuarios: (box, ctx) => window.AdminUsuarios.render(box, ctx),
-    storage: (box, ctx) => window.AdminStorage.render(box, ctx)
+    storage: (box, ctx) => window.AdminStorage.render(box, ctx),
+    administradores: (box, ctx) => window.AdminAdministradores.render(box, ctx),
+    admins_old: (box, ctx) => window.AdminAdminsOld.render(box, ctx),
+    auxiliares: (box, ctx) => window.AdminAuxiliares.render(box, ctx),
+    configuracion: (box, ctx) => window.AdminConfiguracion.render(box, ctx)
   };
 
   function ir() {
@@ -121,17 +121,22 @@
     side = el('aside', { class: 'side', id: 'lateral', 'aria-label': 'Módulos' },
       el('div', { class: 'brand' }, el('h1', null, 'Curso de Apologética Católica'), el('p', null, 'Panel de administración')),
       el('p', { class: 'grp' }, 'Disponible ahora'),
-      el('ul', null, Object.entries(VISTAS).map(([k, t]) => el('li', null, el('a', { class: 'item', href: '#' + k }, t)))),
-      el('p', { class: 'grp' }, 'Después de la migración'),
-      el('ul', null, FUTUROS.map((t) => el('li', null, el('span', { class: 'item is-off', 'aria-disabled': 'true' }, el('span', null, t), el('small', null, 'Desactivado'))))));
+      el('ul', null, Object.entries(VISTAS).map(([k, t]) => el('li', null, el('a', { class: 'item', href: '#' + k }, t)))));
+    
+    // Solo mostrar Configuración si es superadmin
+    if (f.rol !== 'superadmin') {
+      const configLink = side.querySelector('a[href="#configuracion"]');
+      if (configLink) configLink.parentElement.remove();
+    }
+
     root.replaceChildren(el('div', { class: 'layout' }, side, scrim,
       el('div', { class: 'main' },
         el('header', { class: 'top' }, menuBtn,
           el('div', { class: 'who' }, el('strong', null, f.nombre || f.email), el('span', null, f.email + ' · ' + f.rol)),
           el('button', { type: 'button', class: 'btn btn-ghost btn-sm', title: 'Cierra la sesión en este navegador, también en el curso si comparte sitio.', onclick: () => A.signOut() }, 'Cerrar sesión')),
         el('div', { class: 'ribbon', role: 'note' },
-          el('strong', null, C.MIGRACION_INSTALADA ? 'Migración marcada como instalada. ' : 'Migración no instalada. '),
-          'Modo de solo lectura: este panel no guarda, crea ni elimina nada.'),
+          el('strong', null, C.MIGRACION_INSTALADA ? 'Migración instalada. ' : 'Migración no instalada. '),
+          C.MIGRACION_INSTALADA ? 'Fase 2 activa.' : 'Modo de solo lectura: este panel no guarda, crea ni elimina nada.'),
         el('main', { id: 'main', tabindex: '-1' }))));
     ir();
   }
