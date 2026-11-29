@@ -20,7 +20,7 @@
       activo: true,
       puede_editar_contenido: !!puede_editar_contenido,
       creado_por: 'hermanosenapologetica@gmail.com'
-    }]).select();
+    }]);
     if (error) throw error;
     return data;
   }
@@ -51,3 +51,4 @@
 
   window.GestionUsuarios = { crearUsuario, toggleActivo, toggleEditarContenido, toggleAuxiliaresGlobal, leerAuxiliaresGlobal };
 })();
+
