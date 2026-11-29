@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -146,22 +146,84 @@ var FIN="COMUNICADO - FIN DE MINI TUTORIALES\n\nDamos hoy por concluido el enví
 
 /* ===== DIBUJAR ===== */
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
-function media(list){return list.map(function(m){var k=m[0],v=m.slice(2),a='assets/';
- if(k==='i')return '<img'+(v.indexOf('indice-')===0?' id="indice"':'')+' loading="lazy" alt="" src="'+a+v+'">';
- if(k==='s')return '<img class="st" loading="lazy" alt="" src="'+a+v+'">';
- if(k==='a')return '<div class="au"><span>🎧</span><audio controls preload="none"><source src="'+a+v+'.m4a" type="audio/mp4"><source src="'+a+v+'.mp3" type="audio/mpeg"><source src="'+a+v+'.opus" type="audio/ogg; codecs=opus"></audio></div>';
- if(k==='v')return '<video controls playsinline preload="metadata" src="'+a+v+'.mp4"></video>';
- if(k==='d'){var p=v.split('|');if(p[2]==='dl')return '<div class="doc"><span>'+esc(p[1])+'</span><div><a class="b s" download href="'+a+p[0]+'">Descargar</a></div></div>';return '<div class="doc"><span>'+esc(p[1]||p[0])+'</span><div><a class="b" target="_blank" rel="noopener" href="'+a+p[0]+'">Abrir</a><a class="b s" download href="'+a+(p[2]||p[0])+'">Descargar</a></div></div>'}
- if(k==='n')return '<p class="nt">'+esc(v)+'</p>';return ''}).join('')}
-var pts='';
-for(var n=1;n<=TOTAL;n++){var t=T[n-1]||'',m=M[n];
- pts+='<section class="card" id="p'+n+'"><div class="hd"><span class="num">Punto '+n+'</span><a href="#indice">☰ Índice</a></div>'+(t?'<h2>'+esc(t)+'</h2>':'')+(NOGIF[n]?'':'<video class="tg" autoplay muted loop playsinline preload="metadata" src="assets/VID-20261123-WA0005.mp4"></video>')+(m?media(m):'<p class="nt">Contenido por agregar.</p>')+(TXT[n]?'<div class="txt">'+esc(TXT[n])+'</div>':'')+(X[n]||'')+'</section>'}
-document.getElementById('pts').innerHTML=pts;
-document.getElementById('ini').innerHTML=media(INICIO);
-document.getElementById('fin').innerHTML='<div class="txt">'+esc(FIN)+'</div><h2 style="margin-top:18px">Felicitación del subdirector</h2>'+media(["a:PTT-20261126-WA0055"]);
-var tg=document.querySelectorAll('video.tg');
-if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){var pr=e.target.play();if(pr&&pr.catch)pr.catch(function(){})}else e.target.pause()})},{threshold:.4});[].forEach.call(tg,function(v){v.muted=true;io.observe(v)})}else{[].forEach.call(tg,function(v){v.autoplay=true})}
-function goTo(id){
+var URLS={};
+
+function urlFirmada(nombre){
+ if(!URLS[nombre]) throw new Error("Falta un archivo autorizado: "+nombre);
+ return URLS[nombre];
+}
+
+function media(list){
+ return list.map(function(m){
+  var k=m[0],v=m.slice(2),a='';
+  if(k==='i'||k==='s'){
+   var u=urlFirmada(v);
+   return '<img'+(k==='s'?' class="st"':'')+(v.indexOf('indice-')===0?' id="indice"':'')+' loading="lazy" alt="" src="'+u+'">';
+  }
+  if(k==='a'){
+   var exts=['m4a','mp3','opus'],sources='';
+   exts.forEach(function(ext){
+    var nombre=v+'.'+ext;
+    if(URLS[nombre]){
+     var tipo=ext==='mp3'?'audio/mpeg':(ext==='opus'?'audio/ogg; codecs=opus':'audio/mp4');
+     sources+='<source src="'+URLS[nombre]+'" type="'+tipo+'">';
+    }
+   });
+   if(!sources) throw new Error("Falta el audio: "+v);
+   return '<div class="au"><span>ðŸŽ§</span><audio controls preload="none">'+sources+'</audio></div>';
+  }
+  if(k==='v'){
+   var archivo=v==='alma-misionera'?'alma-misionera_comprimido.mp4':v+'.mp4';
+   return '<video controls playsinline preload="metadata" src="'+urlFirmada(archivo)+'"></video>';
+  }
+  if(k==='d'){
+   var p=v.split('|'),doc=urlFirmada(p[0]);
+   if(p[2]==='dl') return '<div class="doc"><span>'+esc(p[1])+'</span><div><a class="b s" download href="'+doc+'">Descargar</a></div></div>';
+   var descarga=urlFirmada(p[2]||p[0]);
+   return '<div class="doc"><span>'+esc(p[1]||p[0])+'</span><div><a class="b" target="_blank" rel="noopener" href="'+doc+'">Abrir</a><a class="b s" download href="'+descarga+'">Descargar</a></div></div>';
+  }
+  if(k==='n') return '<p class="nt">'+esc(v)+'</p>';
+  return '';
+ }).join('');
+}
+
+async function cargarMediosSeguros(){
+ var resultado=await supabaseClient.storage.from('assets').list('',{limit:1000,offset:0});
+ if(resultado.error) throw resultado.error;
+ var nombres=(resultado.data||[]).filter(function(x){return x.name;}).map(function(x){return x.name;});
+ if(!nombres.length) throw new Error('No se encontraron archivos en el almacenamiento privado.');
+ var firmados=await supabaseClient.storage.from('assets').createSignedUrls(nombres,3600);
+ if(firmados.error) throw firmados.error;
+ URLS={};
+ (firmados.data||[]).forEach(function(x){
+  if(x.path&&x.signedUrl) URLS[x.path]=x.signedUrl;
+ });
+ if(Object.keys(URLS).length!==nombres.length) throw new Error('No se pudieron proteger todos los archivos.');
+ renderizarCurso();
+}
+
+function renderizarCurso(){
+ var pts='';
+ for(var n=1;n<=TOTAL;n++){
+  var t=T[n-1]||'',m=M[n];
+  pts+='<section class="card" id="p'+n+'"><div class="hd"><span class="num">Punto '+n+'</span><a href="#indice">â˜° Ãndice</a></div>'+(t?'<h2>'+esc(t)+'</h2>':'')+(NOGIF[n]?'':'<video class="tg" autoplay muted loop playsinline preload="metadata" src="'+urlFirmada('VID-20261123-WA0005.mp4')+'"></video>')+(m?media(m):'<p class="nt">Contenido por agregar.</p>')+(TXT[n]?'<div class="txt">'+esc(TXT[n])+'</div>':'')+(X[n]||'')+'</section>';
+ }
+ document.getElementById('pts').innerHTML=pts;
+ document.getElementById('ini').innerHTML=media(INICIO);
+ document.getElementById('fin').innerHTML='<div class="txt">'+esc(FIN)+'</div><h2 style="margin-top:18px">FelicitaciÃ³n del subdirector</h2>'+media(["a:PTT-20261126-WA0055"]);
+ var tg=document.querySelectorAll('video.tg');
+ if('IntersectionObserver' in window){
+  var io=new IntersectionObserver(function(es){
+   es.forEach(function(e){
+    if(e.isIntersecting){var pr=e.target.play();if(pr&&pr.catch)pr.catch(function(){});}
+    else e.target.pause();
+   });
+  },{threshold:.4});
+  [].forEach.call(tg,function(v){v.muted=true;io.observe(v);});
+ }else{
+  [].forEach.call(tg,function(v){v.autoplay=true;});
+ }
+}function goTo(id){
  if(id==='top'){window.scrollTo({top:0,behavior:'instant'});return}
  var el=document.getElementById(id);if(!el)return;
  var stop=false,t0=Date.now(),last=t0;
@@ -223,7 +285,7 @@ async function verificarAcceso() {
     if (dbError) { mostrarBotonGoogle("Error de conexión con la base de datos. No se pudo verificar tu autorización. Intenta más tarde."); return; }
     if (!usuario) { await supabaseClient.auth.signOut(); mostrarBotonGoogle("Tu correo no está autorizado. Contacta al administrador.", correo); return; }
     if (usuario.activo !== true || !usuario.rol) { await supabaseClient.auth.signOut(); mostrarBotonGoogle("Tu cuenta está inactiva o no tiene un rol asignado. Contacta al administrador.", correo); return; }
-    document.body.classList.remove('lock'); document.getElementById('gate').style.display = 'none'; crearBotonCerrarSesion();
+    await cargarMediosSeguros(); document.body.classList.remove('lock'); document.getElementById('gate').style.display = 'none'; crearBotonCerrarSesion(); setTimeout(function(){window.location.reload();},3000000);
   } catch (err) { mostrarBotonGoogle("Error inesperado de conexión. No se pudo verificar tu acceso. Intenta más tarde."); }
 }
 function crearBotonCerrarSesion() {
