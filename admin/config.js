@@ -10,9 +10,9 @@ window.ADMIN_CONFIG = Object.freeze({
 
   // Confirmado el 29-nov-2026 (tabla ampliada en Fase 2)
   TABLA_USUARIOS: "usuarios_autorizados",
-  COLUMNAS_USUARIOS: "id,email,nombre,rol,activo,creado_en,puede_editar_contenido,creado_por",
-  // Roles definitivos de la Fase 2
-  ROLES_CONFIRMADOS: ["superadmin", "administrador", "admin_old", "auxiliar"],
+  COLUMNAS_USUARIOS: "id,email,nombre,rol,apartado,activo,creado_en,created_at,puede_editar_contenido,eliminado_at",
+  ROLES_PANEL: ["superadmin", "admin", "administrador", "admin_nuevo", "admin_old", "auxiliar", "directivo"],
+  ROLES_CONFIRMADOS: ["superadmin", "admin", "administrador", "admin_nuevo", "admin_old", "auxiliar", "directivo"],
 
   STORAGE_BUCKET: "assets",
 

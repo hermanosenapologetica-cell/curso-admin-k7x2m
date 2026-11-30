@@ -1,0 +1,10 @@
+﻿div_con_id : 0 coincidencias
+section_con_id : 0 coincidencias
+article : 0 coincidencias
+h3_con_tema : 0 coincidencias
+h2_con_tema : 0 coincidencias
+
+--- Primeros ejemplos ---
+Section: <section class="card" id="ini">
+Div: 
+H2: <h2>'+esc(t)+'</h2>

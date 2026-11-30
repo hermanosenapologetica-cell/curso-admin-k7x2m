@@ -30,7 +30,7 @@
       e.preventDefault();
       status.className = 'muted'; status.textContent = 'Guardando…';
       try {
-        await window.GestionUsuarios.crearUsuario(client, { email: email.value, nombre: nombre.value, rol: 'administrador' });
+        await window.GestionUsuarios.crearUsuario(client, { email: email.value, nombre: nombre.value, rol: 'admin', apartado: 'admin_nuevo' });
         status.textContent = 'Administrador creado.';
         form.reset();
         await cargar();
@@ -74,7 +74,7 @@
       masivaStatus.className = 'muted';
       masivaStatus.textContent = 'Validando…';
       try {
-        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'administrador');
+        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'admin');
         validosPendientes = res.validos;
         const parts = [el('p', null, 'Válidos: ' + res.validos.length)];
         if (res.invalidos.length) parts.push(el('p', { style: 'color:#b3261e;' }, 'Inválidos: ' + res.invalidos.join(', ')));
@@ -130,13 +130,15 @@
 
     async function cargar() {
       status.className = 'muted'; status.textContent = 'Cargando…';
-      const { data, error } = await client.from('usuarios_autorizados').select('id,nombre,email,activo,creado_en').eq('rol', 'administrador').order('creado_en', { ascending: false });
+      let data, error;
+      try { data = await window.GestionUsuarios.listarPorRoles(client, ['admin', 'administrador', 'admin_nuevo']); }
+      catch (e) { error = e; }
       if (error) { status.className = 'notice is-bad'; status.textContent = describirError(error); return; }
       tbody.replaceChildren(...(data || []).map(r => el('tr', null,
         el('td', { 'data-label': 'Nombre' }, r.nombre || '—'),
         el('td', { 'data-label': 'Correo' }, r.email),
         el('td', { 'data-label': 'Estado' }, el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
-          try { await window.GestionUsuarios.toggleActivo(client, r.id, !r.activo); await cargar(); }
+          try { await window.GestionUsuarios.toggleActivo(client, r.id || r.email, !r.activo); await cargar(); }
           catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
         } }, r.activo ? 'Activo' : 'Inactivo')),
         el('td', { 'data-label': 'Alta' }, fecha(r.creado_en)),
@@ -144,7 +146,7 @@
           el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
             const nuevo = prompt('Nuevo nombre para ' + r.email, r.nombre || '');
             if (nuevo && nuevo.trim()) {
-              try { await window.GestionUsuarios.actualizarUsuario(client, r.id, { nombre: nuevo.trim() }); await cargar(); }
+              try { await window.GestionUsuarios.actualizarUsuario(client, r.id || r.email, { nombre: nuevo.trim() }); await cargar(); }
               catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
             }
           } }, 'Nombre'),
@@ -152,7 +154,7 @@
           el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
             const nuevo = prompt('Nuevo correo para ' + r.email + '\n\nADVERTENCIA: Debe coincidir con la cuenta de Google que usará esta persona. Si cambias el correo, perderá acceso con su cuenta anterior.', r.email);
             if (nuevo && nuevo.trim() && nuevo.trim() !== r.email) {
-              try { await window.GestionUsuarios.actualizarUsuario(client, r.id, { email: nuevo.trim() }); await cargar(); }
+              try { await window.GestionUsuarios.actualizarUsuario(client, r.id || r.email, { email: nuevo.trim() }); await cargar(); }
               catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
             }
           } }, 'Correo'),
@@ -163,8 +165,8 @@
           } }, 'Copiar'),
           ' ',
           el('button', { class: 'btn btn-ghost btn-sm', style: 'color:#b3261e;', onclick: async () => {
-            if (confirm('¿Eliminar definitivamente a ' + r.email + '?')) {
-              try { await window.GestionUsuarios.eliminarUsuario(client, r.id); await cargar(); }
+            if (confirm('¿Enviar a papelera a ' + r.email + '? Podrás reactivarlo desde Usuarios si hace falta.')) {
+              try { await window.GestionUsuarios.eliminarUsuario(client, r.id || r.email); await cargar(); }
               catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
             }
           } }, 'Borrar')

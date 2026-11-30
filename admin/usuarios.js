@@ -24,7 +24,9 @@
     const { client, el, own, config: C, describirError } = ctx;
     box.replaceChildren(
       el('h2', null, 'Usuarios autorizados'),
-      el('p', { class: 'lead' }, 'Consulta de solo lectura. Desde aquí no se puede crear, editar ni eliminar nada.')
+      el('p', { class: 'lead' }, own.rol === 'superadmin'
+        ? 'Lista completa de cuentas. El superadministrador puede activar, editar y enviar a papelera.'
+        : 'Consulta de tu propio registro. La lista completa se reserva al superadministrador.')
     );
 
     if (own.rol !== 'superadmin') {
@@ -44,7 +46,7 @@
     const btn = el('button', { type: 'button', class: 'btn btn-ghost' }, 'Actualizar');
     const tbody = el('tbody');
     const tabla = el('table', { class: 'tabla' },
-      el('thead', null, el('tr', null, ...['Nombre', 'Correo', 'Rol', 'Estado', 'Alta'].map((h) => el('th', { scope: 'col' }, h)))),
+      el('thead', null, el('tr', null, ...['Nombre', 'Correo', 'Rol', 'Estado', 'Alta', 'Acciones'].map((h) => el('th', { scope: 'col' }, h)))),
       tbody);
     box.append(
       el('div', { class: 'toolbar' }, q, fRol, fAct, btn),
@@ -63,7 +65,7 @@
         el('td', { 'data-label': 'Correo' }, r.email || '—'),
         el('td', { 'data-label': 'Rol' }, r.rol || '—'),
         el('td', { 'data-label': 'Estado' }, el('span', { class: 'badge ' + (r.activo === true ? 'ok' : 'off') }, r.activo === true ? 'Activo' : 'Inactivo')),
-        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en)))));
+        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en || r.created_at)))));
       if (!status.classList.contains('is-bad')) {
         status.textContent = rows.length === 0
           ? 'La consulta no devolvió filas. Si esperabas ver usuarios, las políticas RLS actuales pueden estar limitando la consulta.'
@@ -75,13 +77,13 @@
       status.className = 'muted';
       status.textContent = 'Cargando usuarios…';
       const { data, error } = await client.from(C.TABLA_USUARIOS).select(C.COLUMNAS_USUARIOS)
-        .order('creado_en', { ascending: false }).limit(C.MAX_USUARIOS);
+        .order('email').limit(C.MAX_USUARIOS);
       if (error) {
         rows = [];
         status.className = 'notice is-bad';
         status.textContent = describirError(error);
       } else {
-        rows = data || [];
+        rows = (data || []).filter((r) => !r.eliminado_at);
         const roles = [...new Set(rows.map((r) => r.rol).filter(Boolean))].sort();
         const rolSeleccionado = fRol.value;
         fRol.replaceChildren(el('option', { value: '' }, 'Todos los roles'), ...roles.map((r) => el('option', { value: r }, r)));

@@ -90,8 +90,12 @@
   function evaluar(fila) {
     if (!fila) return { ok: false, motivo: 'Tu correo no aparece en la lista de usuarios autorizados.' };
     if (fila.activo !== true) return { ok: false, motivo: 'Tu registro está marcado como inactivo.' };
-    if (!C.ROLES_CONFIRMADOS.includes(fila.rol)) {
-      return { ok: false, motivo: 'Tu rol («' + fila.rol + '») no está entre los roles habilitados en esta fase.' };
+    if (fila.eliminado_at) {
+      return { ok: false, motivo: 'Tu registro fue enviado a la papelera. Contacta al superadministrador.' };
+    }
+    const roles = C.ROLES_PANEL || C.ROLES_CONFIRMADOS;
+    if (!roles.includes(fila.rol)) {
+      return { ok: false, motivo: 'Tu rol («' + fila.rol + '») no puede entrar a este panel. Usa la vista del curso.' };
     }
     return { ok: true, motivo: '' };
   }

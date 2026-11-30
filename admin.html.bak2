@@ -1,0 +1,32 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel de administración · Curso de Apologética Católica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Source+Serif+4:wght@500;600&display=swap">
+  <link rel="stylesheet" href="admin/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <div id="app"><p class="boot">Cargando panel…</p></div>
+  <noscript><p class="boot">Este panel necesita JavaScript.</p></noscript>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+  <script src="admin/config.js"></script>
+  <script src="admin/auth.js"></script>
+  <script src="admin/gestion_usuarios.js"></script>
+  <script src="admin/usuarios.js"></script>
+  <script src="admin/storage.js"></script>
+  <script src="admin/administradores.js"></script>
+  <script src="admin/admins_old.js"></script>
+  <script src="admin/auxiliares.js"></script>
+  <script src="admin/configuracion.js"></script>
+  <script src="admin/carga_masiva.js"></script>
+  <script src="admin/app.js"></script>
+</body>
+</html>
+

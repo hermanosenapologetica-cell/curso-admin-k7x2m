@@ -52,7 +52,7 @@
   }
 
   /* ---------- Panel ---------- */
-  const VISTAS = { resumen: 'Resumen', usuarios: 'Usuarios', storage: 'Storage', administradores: 'Administradores nuevos', admins_old: 'Admins Old', auxiliares: 'Auxiliares', configuracion: 'Configuración', plan_trabajo: 'Plan de trabajo' };
+  const VISTAS = { resumen: 'Resumen', usuarios: 'Usuarios', editor_temas: 'Editor de temas', storage: 'Storage', administradores: 'Administradores nuevos', admins_old: 'Admins Old', auxiliares: 'Auxiliares', directivos: 'Directivos', configuracion: 'Configuración', plan_trabajo: 'Plan de trabajo' };
 
   function vistaResumen(box) {
     const u = state.session.user;
@@ -67,12 +67,12 @@
           ['Correo', u.email || '—'], ['Proveedor', (u.app_metadata && u.app_metadata.provider) || '—'], ['La sesión vence', state.session.expires_at ? fecha(state.session.expires_at * 1000) : '—']])),
         el('section', { class: 'card' }, el('h3', null, 'Tu autorización'), dl([
           ['Nombre', f.nombre || '—'], ['Rol', f.rol || '—'], ['Activo', f.activo === true ? 'Sí' : 'No'], ['Alta', f.creado_en ? fecha(f.creado_en) : '—']])),
-        el('section', { class: 'card' }, el('h3', null, 'Conexión'), dl([['Proyecto', host], ['Bucket', C.STORAGE_BUCKET], ['Modo', 'Solo lectura']])),
+        el('section', { class: 'card' }, el('h3', null, 'Conexión'), dl([['Proyecto', host], ['Bucket', C.STORAGE_BUCKET], ['Modo', f.rol === 'superadmin' ? 'Administración completa' : 'Según tu rol']])),
         el('section', { class: 'card' }, el('h3', null, 'Migración'), el('p', null, C.MIGRACION_INSTALADA ? 'Marcada como instalada en config.js.' : 'Todavía no está instalada.')),
-        el('section', { class: 'card' }, el('h3', null, 'Alcance de la Fase 2'), el('ul', null,
-          el('li', null, 'Consulta y edición de usuarios autorizados.'),
-          el('li', null, 'Solo el superadministrador puede crear o modificar permisos.'),
-          el('li', null, 'Los Auxiliares solo se habilitan con el interruptor global.')))));
+        el('section', { class: 'card' }, el('h3', null, 'Este panel'), el('ul', null,
+          el('li', null, 'Usuarios, administradores, Admins Old, auxiliares y directivos.'),
+          el('li', null, 'Editor de los 49 temas, INICIO, FIN, NOGIF y CONTACTOS.'),
+          el('li', null, 'Historial y restauración. Storage del bucket privado.')))));
   }
 
   const RENDER = {
@@ -83,12 +83,15 @@
     admins_old: (box, ctx) => window.AdminAdminsOld.render(box, ctx),
     auxiliares: (box, ctx) => window.AdminAuxiliares.render(box, ctx),
     configuracion: (box, ctx) => window.AdminConfiguracion.render(box, ctx),
+    editor_temas: (box, ctx) => window.AdminEditorTemas.render(box, ctx),
+    directivos: (box, ctx) => window.AdminDirectivos.render(box, ctx),
     plan_trabajo: (box, ctx) => window.AdminPlanTrabajo.render(box, ctx)
   };
 
   function ir() {
     const v = (location.hash || '#resumen').slice(1);
-    const vista = Object.prototype.hasOwnProperty.call(VISTAS, v) ? v : 'resumen';
+    const permitido = Object.prototype.hasOwnProperty.call(VISTAS, v) && document.querySelector('a.item[href="#' + v + '"]');
+    const vista = permitido ? v : 'resumen';
     const box = document.getElementById('main');
     if (!box || !state.own) return;
     document.querySelectorAll('a.item').forEach((a) => {
@@ -113,15 +116,17 @@
     const f = state.own.fila;
     menuBtn = el('button', { type: 'button', class: 'btn btn-ghost menu', 'aria-expanded': 'false', 'aria-controls': 'lateral', onclick: abrirMenu }, 'Menú');
     scrim = el('div', { class: 'scrim', onclick: cerrarMenu });
+    const esSuper = f.rol === 'superadmin';
+    const puedeEditar = esSuper || f.puede_editar_contenido === true;
+    const vis = Object.entries(VISTAS).filter(([k]) => {
+      if (k === 'resumen' || k === 'plan_trabajo') return true;
+      if (k === 'editor_temas' || k === 'storage') return puedeEditar;
+      return esSuper;
+    });
     side = el('aside', { class: 'side', id: 'lateral', 'aria-label': 'Módulos' },
       el('div', { class: 'brand' }, el('h1', null, 'Curso de Apologética Católica'), el('p', null, 'Panel de administración')),
-      el('p', { class: 'grp' }, 'Disponible ahora'),
-      el('ul', null, Object.entries(VISTAS).map(([k, t]) => el('li', null, el('a', { class: 'item', href: '#' + k }, t)))));
-    
-    if (f.rol !== 'superadmin') {
-      const configLink = side.querySelector('a[href="#configuracion"]');
-      if (configLink) configLink.parentElement.remove();
-    }
+      el('p', { class: 'grp' }, 'Módulos'),
+      el('ul', null, vis.map(([k, t]) => el('li', null, el('a', { class: 'item', href: '#' + k }, t)))));
 
     root.replaceChildren(el('div', { class: 'layout' }, side, scrim,
       el('div', { class: 'main' },
@@ -129,8 +134,8 @@
           el('div', { class: 'who' }, el('strong', null, f.nombre || f.email), el('span', null, f.email + ' · ' + f.rol)),
           el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => A.signOut() }, 'Cerrar sesión')),
         el('div', { class: 'ribbon', role: 'note' },
-          el('strong', null, C.MIGRACION_INSTALADA ? 'Migración instalada. ' : 'Migración no instalada. '),
-          C.MIGRACION_INSTALADA ? 'Fase 2 activa.' : 'Modo de solo lectura: este panel no guarda, crea ni elimina nada.'),
+          el('strong', null, f.rol === 'superadmin' ? 'Superadministrador. ' : 'Sesión: ' + f.rol + '. '),
+          f.rol === 'superadmin' ? 'Puedes administrar usuarios, contenido y materiales.' : 'Tu alcance depende de tu rol y de los permisos asignados.'),
         el('main', { id: 'main', tabindex: '-1' }))));
     ir();
   }
