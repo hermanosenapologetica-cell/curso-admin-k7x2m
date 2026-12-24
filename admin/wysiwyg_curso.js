@@ -132,7 +132,13 @@
   }
 
   function alHacerClic(e) {
-    if (!activo || vistaAlumno || editandoTexto) return;
+    if (!activo || vistaAlumno) return;
+    if (editandoTexto) {
+      // Mientras se escribe, un clic dentro del texto solo mueve el cursor:
+      // no debe activar el botón/enlace ni navegar a otra parte.
+      if (editandoTexto.contains(e.target)) e.stopPropagation();
+      return;
+    }
     if (!enPagina(e.target)) return;
     e.preventDefault(); e.stopPropagation();
     seleccionar(e.target);
@@ -152,14 +158,30 @@
     }
     editandoTexto = sel;
     sel.setAttribute('contenteditable', 'true');
+    sel.classList.add('ei-editando');
+    if (miniBar) miniBar.style.display = 'none';
+    // Conservar el cursor donde hizo doble clic; si no hay cursor dentro,
+    // colocarlo al final del texto.
+    const seleccion = window.getSelection();
+    const cursorDentro = seleccion && seleccion.rangeCount &&
+      sel.contains(seleccion.getRangeAt(0).startContainer);
     sel.focus();
-    estado('✏️ Editando texto: toca fuera para terminar');
+    if (!cursorDentro && seleccion) {
+      const rango = document.createRange();
+      rango.selectNodeContents(sel);
+      rango.collapse(false);
+      seleccion.removeAllRanges();
+      seleccion.addRange(rango);
+    }
+    if (sel.scrollIntoView) sel.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    estado('✏️ Escribiendo: la caja resaltada es lo que editas · toca fuera para terminar');
     sel.addEventListener('blur', terminarTexto, { once: true });
   }
   function terminarTexto() {
     const el = editandoTexto; editandoTexto = null;
     if (!el) return;
     el.removeAttribute('contenteditable');
+    el.classList.remove('ei-editando');
     const base = eid(el);
     el.querySelectorAll('*').forEach((h, i) => h.setAttribute('data-eid', base + '-c' + i));
     registrar({ t: 'html', id: base, html: el.innerHTML });
@@ -341,6 +363,11 @@
       body.ei-on:not(.ei-preview) main *:hover, body.ei-on:not(.ei-preview) #grid *:hover { outline: 1px dashed rgba(66,133,244,.8); outline-offset: 1px; }
       .ei-sel { outline: 3px solid #e5b457 !important; outline-offset: 2px; }
       [contenteditable="true"].ei-sel { outline: 3px dashed #4285F4 !important; }
+      .ei-editando { outline: 4px solid #4285F4 !important; outline-offset: 3px;
+        box-shadow: 0 0 0 6px rgba(66,133,244,.35), 0 10px 30px rgba(0,0,0,.45) !important;
+        background-color: rgba(66,133,244,.14) !important; caret-color: #4285F4;
+        position: relative; z-index: 99980; }
+      .ei-editando::selection { background: rgba(66,133,244,.45); }
       #ei-toolbar { position:fixed; top:0; left:0; right:0; z-index:99990; background:#1b2237; color:#fff;
         border-bottom:2px solid #e5b457; padding:6px 10px; display:flex; flex-wrap:wrap; gap:5px; align-items:center;
         font:13px/1.3 -apple-system,"Segoe UI",Roboto,sans-serif; box-shadow:0 4px 18px rgba(0,0,0,.35); }
@@ -662,14 +689,70 @@
     };
   }
 
+  function insertarEnCursor(texto) {
+    const seleccion = window.getSelection();
+    if (!seleccion || !seleccion.rangeCount) return;
+    const rango = seleccion.getRangeAt(0);
+    if (editandoTexto && !editandoTexto.contains(rango.startContainer)) return;
+    rango.deleteContents();
+    const nodo = document.createTextNode(texto);
+    rango.insertNode(nodo);
+    rango.setStartAfter(nodo);
+    rango.collapse(true);
+    seleccion.removeAllRanges();
+    seleccion.addRange(rango);
+  }
+  function insertarSaltoEnCursor() {
+    const seleccion = window.getSelection();
+    if (!seleccion || !seleccion.rangeCount) return;
+    const rango = seleccion.getRangeAt(0);
+    if (editandoTexto && !editandoTexto.contains(rango.startContainer)) return;
+    rango.deleteContents();
+    const br = document.createElement('br');
+    rango.insertNode(br);
+    rango.setStartAfter(br);
+    rango.collapse(true);
+    seleccion.removeAllRanges();
+    seleccion.addRange(rango);
+  }
+  function escribiendo(e) {
+    const t = e.target;
+    return !!(editandoTexto ||
+      (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) ||
+      (document.activeElement && document.activeElement.isContentEditable));
+  }
   function alTecla(e) {
     if (!activo || vistaAlumno) return;
-    const enCampo = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || editandoTexto;
+    if (escribiendo(e)) {
+      // Escribiendo: ninguna tecla llega a la página ni a los atajos del
+      // editor. La barra espaciadora SIEMPRE escribe un espacio (en un
+      // botón o enlace el navegador la interpretaría como clic/navegación).
+      e.stopPropagation();
+      if ((e.key === ' ' || e.code === 'Space') && editandoTexto) {
+        e.preventDefault();
+        insertarEnCursor(' ');
+      } else if (e.key === 'Enter' && editandoTexto &&
+                 /^(BUTTON|A)$/.test(editandoTexto.tagName)) {
+        e.preventDefault();
+        insertarSaltoEnCursor();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault(); // sin atajos mientras se escribe
+      }
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); guardar(); return; }
-    if (enCampo) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); deshacer(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); rehacer(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); eliminar(); }
+  }
+  function alSoltarTecla(e) {
+    if (!activo || vistaAlumno || !escribiendo(e)) return;
+    // Al soltar la barra espaciadora sobre un botón, el navegador dispara
+    // el clic: se detiene aquí para que nunca navegue mientras se escribe.
+    e.stopPropagation();
+    if ((e.key === ' ' || e.code === 'Space' || e.key === 'Enter') && editandoTexto) {
+      e.preventDefault();
+    }
   }
 
   function activar() {
@@ -690,6 +773,8 @@
     document.addEventListener('click', alHacerClic, true);
     document.addEventListener('dblclick', alDobleClic, true);
     document.addEventListener('keydown', alTecla, true);
+    document.addEventListener('keyup', alSoltarTecla, true);
+    document.addEventListener('keypress', alSoltarTecla, true);
     window.addEventListener('scroll', posicionarMiniBar, { passive: true });
     window.addEventListener('resize', posicionarMiniBar);
     window.addEventListener('beforeunload', avisoSinGuardar);
@@ -710,6 +795,8 @@
     document.removeEventListener('click', alHacerClic, true);
     document.removeEventListener('dblclick', alDobleClic, true);
     document.removeEventListener('keydown', alTecla, true);
+    document.removeEventListener('keyup', alSoltarTecla, true);
+    document.removeEventListener('keypress', alSoltarTecla, true);
     window.removeEventListener('scroll', posicionarMiniBar);
     window.removeEventListener('resize', posicionarMiniBar);
     window.removeEventListener('beforeunload', avisoSinGuardar);
