@@ -1543,7 +1543,7 @@
         return;
       }
       var sc = document.createElement('script');
-      sc.src = 'admin/wysiwyg_curso.js';
+      sc.src = 'admin/wysiwyg_curso.js?v=20261224x';
       sc.onload = function () { if (window.CursoWYSIWYG) window.CursoWYSIWYG.activar(); };
       sc.onerror = function () { alert('No se pudo cargar el editor visual (admin/wysiwyg_curso.js).'); };
       document.body.appendChild(sc);
