@@ -459,7 +459,9 @@
     const r = sel.getBoundingClientRect();
     miniBar.style.display = 'flex';
     miniBar.style.left = Math.max(4, window.scrollX + r.left) + 'px';
-    miniBar.style.top = Math.max(56, window.scrollY + r.top - 34) + 'px';
+    miniBar.style.top = (r.top < 110
+      ? window.scrollY + r.bottom + 6
+      : window.scrollY + r.top - 34) + 'px';
   }
 
   function arrastrarLibre(handle) {
@@ -690,6 +692,11 @@
   }
 
   function insertarEnCursor(texto) {
+    // Inserción nativa del navegador: conserva el espacio aunque quede al
+    // final del texto (lo convierte en espacio duro si hace falta).
+    try {
+      if (document.execCommand && document.execCommand('insertText', false, texto)) return;
+    } catch (e) { /* sigue con el método manual */ }
     const seleccion = window.getSelection();
     if (!seleccion || !seleccion.rangeCount) return;
     const rango = seleccion.getRangeAt(0);
@@ -728,7 +735,7 @@
       // editor. La barra espaciadora SIEMPRE escribe un espacio (en un
       // botón o enlace el navegador la interpretaría como clic/navegación).
       e.stopPropagation();
-      if ((e.key === ' ' || e.code === 'Space') && editandoTexto) {
+      if ((e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space') && editandoTexto) {
         e.preventDefault();
         insertarEnCursor(' ');
       } else if (e.key === 'Enter' && editandoTexto &&
@@ -743,7 +750,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); guardar(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); deshacer(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); rehacer(); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); eliminar(); }
+    else if (e.key === 'Delete' && sel) { e.preventDefault(); eliminar(); }
   }
   function alSoltarTecla(e) {
     if (!activo || vistaAlumno || !escribiendo(e)) return;
