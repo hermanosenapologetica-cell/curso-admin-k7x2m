@@ -1494,9 +1494,7 @@
         if (USUARIO_ACTUAL.esSuperadmin) {
           registrarPuenteEditor();
           crearControlesSuperadmin();
-          if (window.location.search.indexOf('editar=1') !== -1) {
-            activarEditorVisual();
-          }
+          activarEditorVisual();
         }
         instalarListenersCiclo();
         programarRenovacion();
