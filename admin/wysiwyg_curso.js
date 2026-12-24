@@ -202,6 +202,9 @@
         border: 1px solid var(--ln); border-radius: 8px; padding: 8px; background: var(--ch);
         display: flex; flex-direction: column; gap: 5px; font-size: 12px; overflow-wrap: anywhere;
       }
+      .cw-x { position:absolute; top:2px; right:2px; z-index:50; width:26px; height:26px; border-radius:50%; border:2px solid #fff; background:#c0392b; color:#fff; font-weight:900; cursor:pointer; line-height:1; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+      .cw-drag { position:absolute; top:2px; left:2px; z-index:50; padding:3px 7px; border-radius:6px; border:1px solid #fff; background:#1b2237; color:#fff; font-size:12px; cursor:grab; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+      body.cw-ed-on:not(.cw-preview) .cw-blk.cw-drop { outline:3px solid #2d7a4f; outline-offset:2px; }
       .cw-hidden-badge {
         display: inline-block; background: #9c2626; color: #fff; font-size: 11px; font-weight: 700;
         padding: 2px 8px; border-radius: 99px; margin-bottom: 6px;
@@ -670,6 +673,36 @@
       blkEl.addEventListener('click', (e) => {
         e.stopPropagation();
         seleccionarBloqueDOM(blkEl, zona, numero, idx, tipo);
+      });
+      const btnX = document.createElement('button');
+      btnX.type = 'button'; btnX.className = 'cw-x'; btnX.textContent = '✕';
+      btnX.title = 'Eliminar este elemento';
+      btnX.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault();
+        seleccion = { zona, numero, idx, tipo, el: blkEl }; eliminarSeleccion(); });
+      blkEl.appendChild(btnX);
+      const drag = document.createElement('span');
+      drag.className = 'cw-drag'; drag.textContent = '⠿ Arrastrar'; drag.draggable = true;
+      drag.title = 'Arrastra para cambiar la posición';
+      drag.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', JSON.stringify({ zona, numero, idx }));
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      blkEl.appendChild(drag);
+      blkEl.addEventListener('dragover', (e) => { e.preventDefault(); blkEl.classList.add('cw-drop'); });
+      blkEl.addEventListener('dragleave', () => blkEl.classList.remove('cw-drop'));
+      blkEl.addEventListener('drop', (e) => {
+        e.preventDefault(); blkEl.classList.remove('cw-drop');
+        let origen; try { origen = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_) { return; }
+        if (!origen || origen.zona !== zona || (origen.numero || null) !== (numero || null) || origen.idx === idx) return;
+        const listaD = getListaZona(zona, numero); if (!listaD) return;
+        guardarInstantaneaLocal();
+        const movido = listaD.splice(origen.idx, 1)[0];
+        listaD.splice(idx, 0, movido);
+        seleccion = { zona, numero, idx, tipo: tipoDeBloque(movido) };
+        if (zona === 'tema') marcarTemaSucio(numero);
+        else marcarConfigSucia(zona === 'inicio' ? 'inicio' : 'fin_media');
+        app().renderizarCurso(); enlazarEdicionEnDOM();
+        actualizarEstadoToolbar('Elemento movido. Guarda los cambios para conservar la nueva posición.');
       });
 
       if (tipo === 'h' || tipo === 'n') {
