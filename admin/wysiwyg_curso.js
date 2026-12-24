@@ -692,10 +692,12 @@
   }
 
   function insertarEnCursor(texto) {
-    // Inserción nativa del navegador: conserva el espacio aunque quede al
-    // final del texto (lo convierte en espacio duro si hace falta).
+    // Inserción nativa del navegador, verificando que el texto sí cambió:
+    // en botones/enlaces editables puede decir que sí sin insertar nada.
     try {
-      if (document.execCommand && document.execCommand('insertText', false, texto)) return;
+      const antes = editandoTexto ? editandoTexto.textContent.length : -1;
+      if (document.execCommand && document.execCommand('insertText', false, texto) &&
+          editandoTexto && editandoTexto.textContent.length !== antes) return;
     } catch (e) { /* sigue con el método manual */ }
     const seleccion = window.getSelection();
     if (!seleccion || !seleccion.rangeCount) return;
