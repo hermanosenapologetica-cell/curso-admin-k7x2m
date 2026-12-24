@@ -696,6 +696,7 @@
       for (var i = 0; i < todos.length; i++) todos[i].setAttribute('data-eid', base + '-' + i);
     }
     function aplicarOperacionesEditor(ops) {
+      document.body.removeAttribute('style');
       asignarEidsEditor();
       (Array.isArray(ops) ? ops : []).forEach(function (op) {
         if (!op || !op.t) return;
@@ -1275,7 +1276,14 @@
       CURSO_ESTADO = base;
     }
 
+    var plantillaMain = null, plantillaGrid = null;
     function renderizarCurso() {
+      // Restaurar la estructura fija (barra, encabezado, secciones)
+      // para que deshacer/rehacer revierta también cambios sobre
+      // elementos que no se regeneran desde Supabase.
+      var mainEl = document.querySelector('main'), gridEl = document.getElementById('grid');
+      if (mainEl) { if (plantillaMain === null) plantillaMain = mainEl.innerHTML; else mainEl.innerHTML = plantillaMain; }
+      if (gridEl) { if (plantillaGrid === null) plantillaGrid = gridEl.innerHTML; else gridEl.innerHTML = plantillaGrid; }
       indiceIdAsignado = false;
       aplicarEstilosGlobales();
       var esSuper = !!(USUARIO_ACTUAL && USUARIO_ACTUAL.esSuperadmin);
@@ -1712,7 +1720,7 @@
         return;
       }
       var sc = document.createElement('script');
-      sc.src = 'admin/wysiwyg_curso.js?v=20261224integral';
+      sc.src = 'admin/wysiwyg_curso.js?v=20261224integral2';
       sc.onload = function () { if (window.CursoWYSIWYG) window.CursoWYSIWYG.activar(); };
       sc.onerror = function () { alert('No se pudo cargar el editor visual (admin/wysiwyg_curso.js).'); };
       document.body.appendChild(sc);
