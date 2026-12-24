@@ -66,6 +66,9 @@
     if (code === 'PGRST301' || /jwt/i.test(msg)) {
       return 'Tu sesión no es válida o expiró. Cierra sesión y vuelve a entrar.';
     }
+    if (code === '42703' || code === 'PGRST204' || /column .* does not exist/i.test(msg)) {
+      return 'Falta una columna esperada en la base de datos (' + msg + '). Revisa o ejecuta la migración SQL.';
+    }
     if (code === '42P01' || code === 'PGRST205' || code === '404' || /does not exist|not found/i.test(msg)) {
       return 'El recurso no existe o no está disponible para tu cuenta.';
     }
@@ -75,14 +78,29 @@
     return 'No se pudo completar la consulta: ' + msg;
   }
 
-  // Lee solo TU fila (filtrada por tu correo). Las columnas son las 6 confirmadas.
+  // Lee solo TU fila (filtrada por tu correo).
   async function cargarMiFila(email) {
     const patron = String(email || '').trim().toLowerCase().replace(/[\\%_]/g, '\\$&');
-    const { data, error } = await client
-      .from(C.TABLA_USUARIOS).select(C.COLUMNAS_USUARIOS).ilike('email', patron).limit(5);
-    if (error) return { fila: null, error };
+    const res = await client
+      .from(C.TABLA_USUARIOS).select('*').ilike('email', patron).limit(5);
+    if (res.error) return { fila: null, error: res.error };
     const propio = String(email).trim().toLowerCase();
-    const fila = (data || []).find((r) => String(r.email || '').trim().toLowerCase() === propio) || null;
+    const coincidencias = (res.data || [])
+      .filter((r) => String(r.email || '').trim().toLowerCase() === propio)
+      .map((r) => ({ ...r, rol: String(r.rol || '').trim().toLowerCase(), apartado: String(r.apartado || '').trim().toLowerCase() }));
+    const fila = coincidencias.find((r) => r.activo === true && !r.eliminado_at)
+      || coincidencias.find((r) => !r.eliminado_at) || coincidencias[0] || null;
+    if (fila && !fila.eliminado_at && (fila.rol === 'auxiliar' || fila.apartado === 'auxiliar')) {
+      try {
+        const { data: cfg, error: eCfg } = await client
+          .from('configuracion_sistema').select('valor').eq('clave', 'auxiliares_habilitados').maybeSingle();
+        if (eCfg || !cfg || cfg.valor !== true) {
+          return { fila: { ...fila, _auxDeshabilitado: true }, error: null };
+        }
+      } catch (_) {
+        return { fila: { ...fila, _auxDeshabilitado: true }, error: null };
+      }
+    }
     return { fila, error: null };
   }
 
@@ -93,12 +111,33 @@
     if (fila.eliminado_at) {
       return { ok: false, motivo: 'Tu registro fue enviado a la papelera. Contacta al superadministrador.' };
     }
-    const roles = C.ROLES_PANEL || C.ROLES_CONFIRMADOS;
-    if (!roles.includes(fila.rol)) {
-      return { ok: false, motivo: 'Tu rol («' + fila.rol + '») no puede entrar a este panel. Usa la vista del curso.' };
+    if (fila._auxDeshabilitado) {
+      return { ok: false, motivo: 'El módulo de auxiliares está deshabilitado actualmente por el superadministrador.' };
+    }
+    const rol = String(fila.rol || '').trim().toLowerCase();
+    const roles = (C.ROLES_PANEL || []).map((r) => String(r).trim().toLowerCase());
+    const email = String(fila.email || '').trim().toLowerCase();
+    const superEmail = String(C.SUPERADMIN_EMAIL || 'hermanosenapologetica@gmail.com').trim().toLowerCase();
+    if (rol !== 'superadmin' || email !== superEmail || !roles.includes(rol)) {
+      return { ok: false, motivo: 'La oficina de administración es privada: solo Edgar como superadministrador puede entrar. Usa la vista del curso.' };
     }
     return { ok: true, motivo: '' };
   }
 
-  window.AdminAuth = { configIssues, init, getSession, onChange, signIn, signOut, describirError, cargarMiFila, evaluar };
+  // Error OAuth devuelto en la URL (query o fragmento), si lo hay. Solo campos de error.
+  function errorOAuthDesdeUrl() {
+    try {
+      const fuentes = [window.location.search.replace(/^\?/, '')];
+      const hash = window.location.hash.replace(/^#/, '');
+      if (hash.includes('=')) fuentes.push(hash);
+      for (const f of fuentes) {
+        const p = new URLSearchParams(f);
+        const desc = p.get('error_description') || p.get('error');
+        if (desc) return desc.replace(/\+/g, ' ');
+      }
+    } catch (_) { /* sin aviso */ }
+    return null;
+  }
+
+  window.AdminAuth = { configIssues, init, getSession, onChange, signIn, signOut, describirError, cargarMiFila, evaluar, errorOAuthDesdeUrl };
 })();

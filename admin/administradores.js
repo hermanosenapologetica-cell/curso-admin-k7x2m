@@ -1,11 +1,11 @@
-﻿/* admin/administradores.js — Vista de Administradores nuevos. */
+/* admin/administradores.js — Vista de Administradores nuevos. */
 (function () {
   'use strict';
   const fecha = (v) => { const d = new Date(v); return isNaN(d) ? '—' : d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }); };
 
   async function render(box, ctx) {
     const { client, el, own, describirError } = ctx;
-    box.replaceChildren(el('h2', null, 'Administradores nuevos'), el('p', { class: 'lead' }, 'Solo el superadministrador puede gestionar esta lista.'));
+    box.replaceChildren(el('h2', null, 'Administradores nuevos'), el('p', { class: 'lead' }, 'Lista entregada por Rodo de Meta. Deben haber adjuntado imagen de evidencia como apologistas. Solo el superadministrador puede gestionar esta lista.'));
 
     if (own.rol !== 'superadmin') {
       box.append(el('div', { class: 'notice' }, 'Solo el superadministrador puede gestionar administradores.'));
@@ -20,26 +20,49 @@
 
     const nombre = el('input', { type: 'text', placeholder: 'Nombre', required: true });
     const email = el('input', { type: 'email', placeholder: 'Correo (Google)', required: true });
+    const notaEvidencia = el('input', { type: 'text', placeholder: 'Referencia de evidencia / certificado (opcional)' });
+    const chkEvidencia = el('input', { type: 'checkbox', required: true });
+    const btnGuardar = el('button', { type: 'submit', class: 'btn' }, 'Guardar');
     const form = el('form', { class: 'card', style: 'margin-bottom:1rem' },
       el('h3', null, 'Añadir administrador nuevo'),
-      el('div', { class: 'toolbar' }, nombre, email),
-      el('button', { type: 'submit', class: 'btn' }, 'Guardar')
+      el('div', { class: 'toolbar' }, nombre, email, notaEvidencia),
+      el('label', { style: 'display:block;margin-bottom:.75rem;font-size:.92rem;' },
+        chkEvidencia, ' Confirmo que adjuntó imagen como evidencia de que es apologista (lista de Rodo)'),
+      btnGuardar
     );
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (btnGuardar.disabled) return;
+      btnGuardar.disabled = true;
+      if (!chkEvidencia.checked) {
+        status.className = 'notice is-bad';
+        status.textContent = 'No se puede incluir como Admin New sin confirmar la imagen de evidencia como apologista.';
+        btnGuardar.disabled = false;
+        return;
+      }
       status.className = 'muted'; status.textContent = 'Guardando…';
       try {
-        await window.GestionUsuarios.crearUsuario(client, { email: email.value, nombre: nombre.value, rol: 'admin', apartado: 'admin_nuevo' });
-        status.textContent = 'Administrador creado.';
+        await window.GestionUsuarios.crearUsuario(client, {
+          email: email.value,
+          nombre: nombre.value,
+          rol: 'admin',
+          apartado: 'admin_nuevo',
+          certificado_apologista: true,
+          certificado_leyenda: notaEvidencia.value.trim() || 'Apologista (evidencia verificada)',
+          origen_registro: 'rodo_meta',
+          notas: notaEvidencia.value.trim()
+        });
+        status.textContent = 'Administrador nuevo creado.';
         form.reset();
         await cargar();
-      } catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
+      } catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); } finally { btnGuardar.disabled = false; }
     });
 
     // --- Bloque de carga masiva ---
     const masivaBox = el('div', { class: 'card', style: 'display:none; margin-bottom:1rem;' });
-    const textarea = el('textarea', { rows: 6, placeholder: 'correo1@ejemplo.com\ncorreo2@ejemplo.com', style: 'width:100%; font:inherit; padding:.5rem;' });
+    const textarea = el('textarea', { rows: 6, placeholder: 'correo1@ejemplo.com\nNombre Apellido, correo2@ejemplo.com', style: 'width:100%; font:inherit; padding:.5rem;' });
+    const chkEvidenciaMasiva = el('input', { type: 'checkbox' });
     const btnPrev = el('button', { type: 'button', class: 'btn btn-ghost' }, 'Vista previa');
     const btnConfirm = el('button', { type: 'button', class: 'btn', style: 'display:none;' }, 'Confirmar y guardar');
     const masivaStatus = el('p', { class: 'muted', role: 'status' });
@@ -47,8 +70,10 @@
     let validosPendientes = [];
 
     masivaBox.append(
-      el('h3', null, 'Carga masiva'),
+      el('h3', null, 'Carga masiva de Admins New (lista de Rodo)'),
       textarea,
+      el('label', { style: 'display:block;margin:.6rem 0;font-size:.92rem;' },
+        chkEvidenciaMasiva, ' Confirmo que todos los correos de esta lista adjuntaron imagen de evidencia como apologistas'),
       el('div', { class: 'toolbar' }, btnPrev, btnConfirm),
       masivaStatus,
       masivaLista
@@ -58,6 +83,7 @@
     btnMostrarMasiva.addEventListener('click', () => { masivaBox.style.display = masivaBox.style.display === 'none' ? 'block' : 'none'; });
 
     textarea.addEventListener('input', () => {
+      chkEvidenciaMasiva.checked = false;
       validosPendientes = [];
       btnConfirm.style.display = 'none';
       btnConfirm.disabled = true;
@@ -74,7 +100,12 @@
       masivaStatus.className = 'muted';
       masivaStatus.textContent = 'Validando…';
       try {
-        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'admin');
+        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'admin', {
+          apartado: 'admin_nuevo',
+          certificado_apologista: true,
+          certificado_leyenda: 'Apologista (evidencia verificada)',
+          origen_registro: 'rodo_meta'
+        });
         validosPendientes = res.validos;
         const parts = [el('p', null, 'Válidos: ' + res.validos.length)];
         if (res.invalidos.length) parts.push(el('p', { style: 'color:#b3261e;' }, 'Inválidos: ' + res.invalidos.join(', ')));
@@ -99,6 +130,11 @@
     });
 
     btnConfirm.addEventListener('click', async () => {
+      if (!chkEvidenciaMasiva.checked) {
+        masivaStatus.className = 'notice is-bad';
+        masivaStatus.textContent = 'Debes confirmar que los solicitantes de esta lista presentaron imagen de evidencia como apologistas.';
+        return;
+      }
       if (validosPendientes.length === 0) { masivaStatus.textContent = 'No hay correos válidos para guardar.'; return; }
       btnPrev.disabled = true;
       btnConfirm.disabled = true;
@@ -113,7 +149,10 @@
           btnConfirm.disabled = false;
           return;
         }
-        masivaStatus.textContent = 'Agregados: ' + res.agregados + '.';
+        const fallos = res.errores || [];
+        masivaStatus.className = fallos.length ? 'notice is-bad' : 'muted';
+        masivaStatus.textContent = 'Agregados: ' + res.agregados + '.'
+          + (fallos.length ? ' No se agregaron: ' + fallos.map((f) => f.email + ' (' + f.error + ')').join(', ') + '.' : '');
         validosPendientes = [];
         btnConfirm.style.display = 'none';
         masivaLista.replaceChildren();
@@ -141,7 +180,7 @@
           try { await window.GestionUsuarios.toggleActivo(client, r.id || r.email, !r.activo); await cargar(); }
           catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
         } }, r.activo ? 'Activo' : 'Inactivo')),
-        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en)),
+        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en || r.created_at)),
         el('td', { 'data-label': 'Acciones' },
           el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
             const nuevo = prompt('Nuevo nombre para ' + r.email, r.nombre || '');

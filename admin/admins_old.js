@@ -1,11 +1,11 @@
-﻿/* admin/admins_old.js — Vista de Admins Old. */
+/* admin/admins_old.js — Vista de Admins Old. */
 (function () {
   'use strict';
   const fecha = (v) => { const d = new Date(v); return isNaN(d) ? '—' : d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }); };
 
   async function render(box, ctx) {
     const { client, el, own, describirError } = ctx;
-    box.replaceChildren(el('h2', null, 'Admins Old'), el('p', { class: 'lead' }, 'Solo el superadministrador puede gestionar esta lista.'));
+    box.replaceChildren(el('h2', null, 'Admins Old'), el('p', { class: 'lead' }, 'Lista entregada por Rodo de Meta (escrito de Admins Old, no requieren imagen). Solo el superadministrador puede gestionar esta lista.'));
 
     if (own.rol !== 'superadmin') {
       box.append(el('div', { class: 'notice' }, 'Solo el superadministrador puede gestionar administradores antiguos.'));
@@ -20,21 +20,24 @@
 
     const nombre = el('input', { type: 'text', placeholder: 'Nombre', required: true });
     const email = el('input', { type: 'email', placeholder: 'Correo (Google)', required: true });
+    const btnGuardar = el('button', { type: 'submit', class: 'btn' }, 'Guardar');
     const form = el('form', { class: 'card', style: 'margin-bottom:1rem' },
       el('h3', null, 'Añadir Admin Old'),
       el('div', { class: 'toolbar' }, nombre, email),
-      el('button', { type: 'submit', class: 'btn' }, 'Guardar')
+      btnGuardar
     );
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (btnGuardar.disabled) return;
+      btnGuardar.disabled = true;
       status.className = 'muted'; status.textContent = 'Guardando…';
       try {
-        await window.GestionUsuarios.crearUsuario(client, { email: email.value, nombre: nombre.value, rol: 'admin_old' });
+        await window.GestionUsuarios.crearUsuario(client, { email: email.value, nombre: nombre.value, rol: 'admin_old', apartado: 'admin_old', origen_registro: 'rodo_meta' });
         status.textContent = 'Admin Old creado.';
         form.reset();
         await cargar();
-      } catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
+      } catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); } finally { btnGuardar.disabled = false; }
     });
 
     // --- Bloque de carga masiva ---
@@ -74,7 +77,7 @@
       masivaStatus.className = 'muted';
       masivaStatus.textContent = 'Validando…';
       try {
-        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'admin_old');
+        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'admin_old', { apartado: 'admin_old', origen_registro: 'rodo_meta' });
         validosPendientes = res.validos;
         const parts = [el('p', null, 'Válidos: ' + res.validos.length)];
         if (res.invalidos.length) parts.push(el('p', { style: 'color:#b3261e;' }, 'Inválidos: ' + res.invalidos.join(', ')));
@@ -113,7 +116,10 @@
           btnConfirm.disabled = false;
           return;
         }
-        masivaStatus.textContent = 'Agregados: ' + res.agregados + '.';
+        const fallos = res.errores || [];
+        masivaStatus.className = fallos.length ? 'notice is-bad' : 'muted';
+        masivaStatus.textContent = 'Agregados: ' + res.agregados + '.'
+          + (fallos.length ? ' No se agregaron: ' + fallos.map((f) => f.email + ' (' + f.error + ')').join(', ') + '.' : '');
         validosPendientes = [];
         btnConfirm.style.display = 'none';
         masivaLista.replaceChildren();
@@ -141,7 +147,7 @@
           try { await window.GestionUsuarios.toggleActivo(client, r.id || r.email, !r.activo); await cargar(); }
           catch (err) { status.className = 'notice is-bad'; status.textContent = describirError(err); }
         } }, r.activo ? 'Activo' : 'Inactivo')),
-        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en)),
+        el('td', { 'data-label': 'Alta' }, fecha(r.creado_en || r.created_at)),
         el('td', { 'data-label': 'Acciones' },
           el('button', { class: 'btn btn-ghost btn-sm', onclick: async () => {
             const nuevo = prompt('Nuevo nombre para ' + r.email, r.nombre || '');
