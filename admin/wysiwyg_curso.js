@@ -737,7 +737,7 @@
       e.stopPropagation();
       if ((e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space') && editandoTexto) {
         e.preventDefault();
-        insertarEnCursor(' ');
+        insertarEnCursor('\u00A0'); // espacio duro: el navegador no lo borra al final del texto
       } else if (e.key === 'Enter' && editandoTexto &&
                  /^(BUTTON|A)$/.test(editandoTexto.tagName)) {
         e.preventDefault();
