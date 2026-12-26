@@ -25,7 +25,7 @@
     const pasos = [
       'Diagnóstico de solo lectura en Supabase con hermanosenapologetica@gmail.com: confirmar tablas, columnas, RLS, triggers, bucket y conteo de 49 temas antes de cualquier SQL o migración. No ejecutar SQL sin autorización expresa de Edgar.',
       'Prueba iniciar sesión en index.html con tu cuenta superadmin y pulsar «✏️ Editar curso» abajo a la derecha.',
-      'Prueba iniciar sesión con una cuenta de alumno para comprobar que solo ve contenido visible y no tiene acceso al editor.'
+      'Prueba iniciar sesión con una cuenta de administrador para comprobar que solo ve contenido visible y no tiene acceso al editor.'
     ];
 
     box.append(

@@ -496,7 +496,7 @@
     pintar();
     return el('section', { class: 'card' },
       el('h3', null, 'Tema 26 · CONTACTOS'),
-      el('p', { class: 'muted' }, 'Responsables de cuestionarios. Se muestran en el tema 26 de la vista de alumnos.'),
+      el('p', { class: 'muted' }, 'Responsables de cuestionarios. Se muestran en el tema 26 de la vista de los administradores.'),
       lista,
       el('div', { class: 'toolbar' },
         el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { grupos.push({ nivel: 'NIVEL', personas: [] }); pintar(); } }, 'Añadir nivel'),
@@ -572,7 +572,7 @@
         el('label', { class: 'lbl' }, 'Texto enriquecido del tema (WYSIWYG)'), wysiwygTxt.nodo,
         el('div', { class: 'toolbar' },
           el('label', null, chkGif, ' Mostrar GIF (desmarcar = NOGIF)'),
-          el('label', null, chkVisible, ' Visible para alumnos'),
+          el('label', null, chkVisible, ' Visible para administradores'),
           el('label', null, chkEstilos, ' Personalizar colores: '),
           el('label', null, 'Fondo ', inBgCard),
           el('label', null, 'Texto ', inFgCard)
@@ -625,7 +625,7 @@
             if (verificacion && verificacion.completo) {
               await guardarClaveConfig(client, 'fuente_contenido', 'supabase', own);
               statusEd.className = 'muted';
-              statusEd.textContent = '✓ Guardado en Supabase. Los alumnos lo verán al recargar el curso.';
+              statusEd.textContent = '✓ Guardado en Supabase. Los administradores lo verán al recargar el curso.';
             } else {
               statusEd.className = 'notice';
               statusEd.textContent = '✓ Tema guardado en Supabase, pero NO se activó la fuente de contenido: aún no existen los 49 temas activos 1-49 en la base'

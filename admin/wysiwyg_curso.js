@@ -420,7 +420,7 @@
       '<button type="button" class="ei-btn" id="ei-deshacer">↩️ Deshacer</button>' +
       '<button type="button" class="ei-btn" id="ei-rehacer">↪️ Rehacer</button>' +
       '<button type="button" class="ei-btn pri" id="ei-guardar">💾 Guardar cambios</button>' +
-      '<button type="button" class="ei-btn" id="ei-preview">👁️ Vista alumno</button>' +
+      '<button type="button" class="ei-btn" id="ei-preview">👁️ Vista administrador</button>' +
       '<button type="button" class="ei-btn" id="ei-versiones">🕒 Versiones</button>' +
       '<button type="button" class="ei-btn" id="ei-pagina">▦ Página completa</button>' +
       '<button type="button" class="ei-btn dan" id="ei-salir">✖ Salir</button>' +

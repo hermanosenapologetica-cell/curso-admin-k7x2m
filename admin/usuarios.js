@@ -6,7 +6,6 @@
 
   const SUPER = 'hermanosenapologetica@gmail.com';
   const ROLES_ASIGNABLES = [
-    ['alumno', 'Alumno (solo consulta del curso)'],
     ['administrador', 'Administrador nuevo'],
     ['admin_old', 'Admin Old'],
     ['auxiliar', 'Auxiliar'],
@@ -34,7 +33,7 @@
     box.replaceChildren(
       el('h2', null, 'Usuarios autorizados'),
       el('p', { class: 'lead' }, own.rol === 'superadmin'
-        ? 'Administra alumnos, administradores, directivos y auxiliares. Evita duplicados y protege la cuenta principal.'
+        ? 'Administra administradores nuevos, admins old, directivos y auxiliares. Evita duplicados y protege la cuenta principal.'
         : 'Consulta de tu propio registro. La lista completa se reserva al superadministrador.')
     );
 
@@ -55,7 +54,7 @@
     );
     const btnGuardarAlta = el('button', { type: 'submit', class: 'btn' }, 'Agregar usuario');
     const formAlta = el('form', { class: 'card', style: 'margin-bottom:1rem;' },
-      el('h3', null, 'Autorizar nuevo usuario o alumno'),
+      el('h3', null, 'Autorizar nuevo administrador'),
       el('div', { class: 'toolbar' }, inNom, inEmail, inRol, btnGuardarAlta)
     );
     formAlta.addEventListener('submit', async (e) => {
@@ -92,7 +91,7 @@
     let validosPendientes = [];
 
     masivaBox.append(
-      el('h3', null, 'Carga masiva (lista de alumnos o usuarios)'),
+      el('h3', null, 'Carga masiva (lista de administradores)'),
       el('p', { class: 'muted', style: 'font-size:.88rem;' }, 'Para Administradores nuevos usa la pestaña «Administradores nuevos» (donde se confirma la evidencia de apologista).'),
       el('div', { class: 'toolbar' }, el('label', null, 'Rol asignado: '), selRolMasivo),
       textareaMasivo,
@@ -268,7 +267,7 @@
             } }, 'Copiar'),
             ' ',
             el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: async () => {
-              const rolNuevo = prompt('Nuevo rol (alumno, admin, admin_old, auxiliar, directivo, consulta):', r.rol || 'alumno');
+              const rolNuevo = prompt('Nuevo rol (administrador, admin_old, auxiliar, directivo, consulta):', r.rol || 'administrador');
               if (rolNuevo && rolNuevo.trim()) {
                 const rn = rolNuevo.trim().toLowerCase();
                 if (!['alumno', 'admin', 'administrador', 'admin_nuevo', 'admin_old', 'auxiliar', 'directivo', 'consulta', 'usuario'].includes(rn)) {
