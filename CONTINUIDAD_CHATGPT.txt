@@ -1,0 +1,38 @@
+CONTINUIDAD DEL PROYECTO — CURSO WEB DE ADMINISTRADORES DE APOLOGÉTICA CATÓLICA
+Actualización: 26 de diciembre de 2026 (Rodó)
+Este archivo es el resumen oficial de continuidad para chats nuevos de ChatGPT.
+El Plan Maestro completo vive en la PC de Edgar (Escritorio, carpeta PLAN MAESTRO OFICIAL Y DEFINITIVO 191226pagianweb) y el expediente en Google Drive (EXPEDIENTE_MAESTRO_RODO_PUENTE_WINDOWS).
+
+DÓNDE ESTAMOS
+- Plataforma nueva del Curso Web de Administradores publicada y funcionando.
+- Curso: https://hermanosenapologetica-cell.github.io/curso-administracion/
+- Panel administrativo: https://hermanosenapologetica-cell.github.io/curso-administracion/admin.html
+- La dirección anterior (curso-admin-k7x2m) ya no funciona; solo se comparte la nueva.
+- 49 temas activos en Supabase. Edgar es el único superadmin y el único que edita, directamente sobre la página con el editor integral. Aquí no hay alumnos: todos somos administradores, ADMIN OLD y ADMIN NEW, solo consulta. La oficina es solo para usuarios, autorizaciones y permisos.
+- Supabase: proyecto curso-administradores, cuenta oficial exclusiva hermanosenapologetica@gmail.com.
+
+QUÉ SE HA HECHO
+- 24/12/2026: publicación, editor integral, corrección de barra espaciadora, recuperación de felicitación, medios de apertura y responsables del Punto 26, respaldo integral.
+- 26/12/2026: seguridad (contenido privado fuera del código público, RLS, buckets privados), ahorro de Supabase (firmar solo medios del tema consultado), pruebas de acceso autorizado/no autorizado, registro simplificado sin certificados ni expedientes, botón ACTUALIZAR, panel sin la palabra alumnos, URL nueva curso-administracion.
+- Procedimiento probado: correo de Maggi Rodarte, revisión de Rodó, autorización de Edgar y alta como administradora nueva desde el panel.
+- Mensaje listo para el primer grupito ADMIN OLD cercano al hermano Justino (unos 9): asunto exacto ADMIN OLD, nombre completo y correo Google a hermanosenapologetica@gmail.com, pidiendo ayuda para pruebas antes de abrir a todos. Rodó revisa el correo cada 2 horas y presenta la lista para el sí de Edgar; las altas se hacen desde el panel.
+
+QUÉ FALTA
+1. Que el grupito ADMIN OLD envíe sus correos; darlos de alta con autorización de Edgar y probar la entrada.
+2. Después, abrir el registro a todos los administradores (ADMIN NEW: nombre completo y correo Google).
+3. Confirmación de Edgar del cierre definitivo de la plataforma.
+4. Vigilar la cuota de Supabase: si sigue excedida, restricción desde el 24/01/2027. Sin Cloudflare R2 ni pagos sin plan aprobado.
+5. Pruebas pendientes: administrador normal con sesión nueva, correo sin registro, cuentas inactivas, celular.
+6. Decisión de Edgar: llaves API limitadas en bóveda segura para altas/publicación con la PC apagada. Hoy Rodó revisa el correo desde su entorno, pero altas y publicación necesitan la PC encendida.
+7. Puente Rodó–Windows: Muse para Windows + Rodó + paquetes en Drive, $0.00; v2/v3 congelados, no ejecutar v2; Agente-DTM intacto, H-01 verificada y H-02 pendiente de corrección.
+
+REGLAS VIGENTES
+- Contenido del hermano Justino literal: sin cambiar tildes, palabras, acentos ni puntuación; no transcribir videos ni inventar contenido.
+- Solo Edgar edita. Rodó no aprueba ni da de alta sin autorización de Edgar.
+- Respaldo antes de cambios importantes; página antigua intacta; no destruir originales ni respaldos.
+- Supabase solo con hermanosenapologetica@gmail.com; verificar sesión y detenerse si aparece otra cuenta.
+- Presupuesto $0.00. Sin informes repetidos ni porcentajes: avisar una vez con evidencias de lo que realmente funciona.
+- No pedir permisos a cada rato dentro de la autorización general de Edgar.
+- Contraseñas y códigos los ingresa Edgar directamente en la pantalla del proveedor, nunca por chat.
+
+ESTADO 26/12/2026: PLATAFORMA PUBLICADA, SEGURA Y CON AHORRO; REGISTRO FUNCIONANDO; ESPERANDO LOS CORREOS ADMIN OLD DEL GRUPITO DE JUSTINO PARA LAS PRUEBAS.
