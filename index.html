@@ -1416,7 +1416,7 @@
     async function iniciarSesionGoogle() {
       try {
         var esLocal = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
-        var redir = esLocal ? (window.location.origin + window.location.pathname) : 'https://hermanosenapologetica-cell.github.io/curso-admin-k7x2m/';
+        var redir = esLocal ? (window.location.origin + window.location.pathname) : 'https://hermanosenapologetica-cell.github.io/curso-administracion/';
         const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redir } });
         if (error) throw error;
       } catch (err) { mostrarBotonGoogle("Error al conectar con Google. Intenta de nuevo más tarde."); }
