@@ -7,7 +7,7 @@
   const SUPER = 'hermanosenapologetica@gmail.com';
   const ROLES_ASIGNABLES = [
     ['alumno', 'Alumno (solo consulta del curso)'],
-    ['admin', 'Administrador nuevo'],
+    ['administrador', 'Administrador nuevo'],
     ['admin_old', 'Admin Old'],
     ['auxiliar', 'Auxiliar'],
     ['directivo', 'Directivo (solo consulta)'],
@@ -82,7 +82,7 @@
     // --- Bloque de carga masiva ---
     const masivaBox = el('div', { class: 'card', style: 'display:none; margin-bottom:1rem;' });
     const selRolMasivo = el('select', { 'aria-label': 'Rol para carga masiva' },
-      ...ROLES_ASIGNABLES.filter(([v]) => v !== 'admin').map(([v, txt]) => el('option', { value: v }, txt))
+      ...ROLES_ASIGNABLES.filter(([v]) => v !== 'administrador').map(([v, txt]) => el('option', { value: v }, txt))
     );
     const textareaMasivo = el('textarea', { rows: 6, placeholder: 'correo1@gmail.com\nNombre Apellido, correo2@gmail.com', style: 'width:100%; font:inherit; padding:.5rem; margin-top:.5rem;' });
     const btnPrevMasivo = el('button', { type: 'button', class: 'btn btn-ghost' }, 'Vista previa');
@@ -190,7 +190,7 @@
       el('option', { value: 'si' }, 'Activos'),
       el('option', { value: 'no' }, 'Inactivos'),
       el('option', { value: 'papelera' }, 'En papelera'));
-    const btn = el('button', { type: 'button', class: 'btn btn-ghost' }, 'Actualizar');
+    const btn = el('button', { type: 'button', class: 'btn btn-primary', id: 'btn-actualizar-permisos' }, 'ACTUALIZAR');
     const tbody = el('tbody');
     const tabla = el('table', { class: 'tabla' },
       el('thead', null, el('tr', null, ...['Nombre', 'Correo', 'Rol', 'Estado', 'Alta', 'Acciones'].map((h) => el('th', { scope: 'col' }, h)))),

@@ -70,7 +70,7 @@
   }
 
   function payloadAlta({ email, nombre, rol, apartado, puede_editar_contenido, origen_registro, certificado_apologista, certificado_leyenda, notas }) {
-    const r = rol || 'admin';
+    const r = rol || 'administrador';
     const base = {
       email: email.trim().toLowerCase(),
       nombre: String(nombre || '').trim(),

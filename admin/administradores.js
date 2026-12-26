@@ -46,7 +46,7 @@
         await window.GestionUsuarios.crearUsuario(client, {
           email: email.value,
           nombre: nombre.value,
-          rol: 'admin',
+          rol: 'administrador',
           apartado: 'admin_nuevo',
           certificado_apologista: true,
           certificado_leyenda: notaEvidencia.value.trim() || 'Apologista (evidencia verificada)',
@@ -100,7 +100,7 @@
       masivaStatus.className = 'muted';
       masivaStatus.textContent = 'Validando…';
       try {
-        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'admin', {
+        const res = await window.GestionUsuarios.previsualizarCargaMasiva(client, textarea.value, 'administrador', {
           apartado: 'admin_nuevo',
           certificado_apologista: true,
           certificado_leyenda: 'Apologista (evidencia verificada)',
